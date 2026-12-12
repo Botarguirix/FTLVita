@@ -64,9 +64,11 @@ jobs:
           node web/test_node.mjs site "$RUNNER_TEMP/pyo/node_modules/pyodide" "$t/ftl.dat" "$t/FTLGame.exe" "$t/web/FTLPSP.PAK"
           cmp "$t/native/FTLPSP.PAK" "$t/web/FTLPSP.PAK"
           echo "PAKs identical"
-          # XMB art + music into an EBOOT through the page's wasm encoder
-          python -I -c "import sys; sys.path.insert(0, 'tools'); import pbp; open('$t/in.pbp', 'wb').write(pbp.write({'PARAM.SFO': b'\\0PSF' + bytes(36), 'DATA.PSP': bytes(64)}))"
-          node web/test_node.mjs site "$RUNNER_TEMP/pyo/node_modules/pyodide" "$t/ftl.dat" "$t/FTLGame.exe" "$t/web2/FTLPSP.PAK" --jobs 1 --eboot "$t/in.pbp"
+          # XMB art + music into an EBOOT through the page's wasm encoder (test_node mounts the PAK's
+          # folder as /out, so the input EBOOT goes there)
+          mkdir -p "$t/web2"
+          python -I -c "import sys; sys.path.insert(0, 'tools'); import pbp; open('$t/web2/in.pbp', 'wb').write(pbp.write({'PARAM.SFO': b'\\0PSF' + bytes(36), 'DATA.PSP': bytes(64)}))"
+          node web/test_node.mjs site "$RUNNER_TEMP/pyo/node_modules/pyodide" "$t/ftl.dat" "$t/FTLGame.exe" "$t/web2/FTLPSP.PAK" --jobs 1 --eboot /out/in.pbp
           python -I tools/pbp.py info "$t/web2/EBOOT.PBP" | tee "$t/info.txt"
           python -I -c "import sys; sys.path.insert(0, 'tools'); import pbp; s = pbp.read(open('$t/web2/EBOOT.PBP', 'rb').read()); assert s['SND0.AT3'][:4] == b'RIFF' and s['ICON0.PNG'] and s['PIC1.PNG'], 'EBOOT art/music missing'"
       - name: Latest release EBOOT
