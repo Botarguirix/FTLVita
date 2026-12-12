@@ -97,7 +97,7 @@ def art_from_dat(dat, icon: bytes | None = None, background: bytes | None = None
     if bk is None:
         bk = title
     if ic is not None:
-        out["ICON0"] = png_bytes(fit(ic, 144, 80))
+        out["ICON0"] = png_bytes(fit(ic, 144, 80, 1.0))  # wide art: keep the right side (the Steam banner's logo)
     if bk is not None:
         out["PIC1"] = png_bytes(fit(bk, 480, 272))
     return out

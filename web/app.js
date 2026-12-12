@@ -18,7 +18,8 @@ exe.addEventListener("change", refresh);
 // XMB art the EBOOT gets when these can be fetched (Steam store header for the icon, the FTL wiki's
 // title art for the background); otherwise the converter uses the title screen from ftl.dat.
 const XMB_ART = {
-  icon: "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/212680/header.jpg",
+  // This exact version: the plain header.jpg now carries a "Now in 9 languages!" banner.
+  icon: "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/212680/f21426ac9ad51338fa33becce88984758e07c38b/header.jpg?t=1748969356",
   background: "https://static.wikia.nocookie.net/ftl/images/c/c6/FTL.png/revision/latest?path-prefix=ru",
 };
 
