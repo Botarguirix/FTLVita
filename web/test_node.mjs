@@ -15,7 +15,22 @@ if (!outPak) {
 const { loadPyodide } = await import(pathToFileURL(path.resolve(pyodideDir, "pyodide.mjs")).href);
 const t0 = Date.now();
 const py = await loadPyodide();
-await py.loadPackage(["numpy", "pillow"], { messageCallback: () => {} });
+// Packages come from the CDN: a transient "fetch failed" there must not fail the test, so retry.
+for (let attempt = 1; ; attempt++) {
+  const errors = [];
+  try {
+    await py.loadPackage(["numpy", "pillow"], { messageCallback: () => {}, errorCallback: (m) => errors.push(m) });
+  } catch (e) {
+    errors.push(String(e));
+  }
+  if (!errors.length && py.loadedPackages.numpy && py.loadedPackages.pillow) break;
+  if (attempt >= 4) {
+    console.error(errors.join("\n"));
+    process.exit(1);
+  }
+  console.error(`loadPackage attempt ${attempt} failed (${errors.join("; ")}), retrying`);
+  await new Promise((r) => setTimeout(r, 5000 * attempt));
+}
 const conv = path.join(site, "converter");
 const manifest = JSON.parse(fs.readFileSync(path.join(conv, "manifest.json"), "utf8"));
 py.FS.mkdirTree("/tools");
