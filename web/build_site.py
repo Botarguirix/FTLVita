@@ -28,7 +28,8 @@ PYODIDE_CDN = f"https://cdn.jsdelivr.net/pyodide/v{PYODIDE_VERSION}/full/"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB = os.path.join(ROOT, "web")
 TOOLS = ["convert.py", "audio.py", "font.py", "ftldat.py", "img.py", "menu_art.py", "owner.py", "pak.py", "pbp.py", "pbp_art.py"]
-PAGE = ["index.html", "app.js", "worker.js", "zip.js", "style.css"]
+PAGE = ["index.html", "app.js", "worker.js", "zip.js", "at3.js", "style.css"]
+AT3 = ["atracdenc.mjs", "atracdenc.wasm", "atracdenc-LICENSE.txt"]  # XMB music encoder (LGPL-2.1)
 
 
 def build_audio_lib(out: str) -> None:
@@ -48,6 +49,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("outdir")
     ap.add_argument("--pyodide-url", default=PYODIDE_CDN, help="Pyodide distribution URL (ends with /)")
     ap.add_argument("--audio-lib", help="prebuilt libftlaudio.so (Pyodide side module)")
+    ap.add_argument("--at3-dir", help="prebuilt atracdenc.mjs / .wasm (tools/native/at3/build.sh wasm DIR)")
     a = ap.parse_args(argv)
     if not a.pyodide_url.endswith("/"):
         a.pyodide_url += "/"
@@ -69,6 +71,11 @@ def main(argv: list[str]) -> int:
         shutil.copy(a.audio_lib, lib)
     else:
         build_audio_lib(lib)
+    if a.at3_dir:
+        for f in AT3:
+            shutil.copy(os.path.join(a.at3_dir, f), os.path.join(conv, f))
+    else:
+        subprocess.run(["sh", os.path.join(ROOT, "tools", "native", "at3", "build.sh"), "wasm", conv], check=True)
     with open(os.path.join(ROOT, "VERSION")) as f:
         version = f.read().strip()
     with open(os.path.join(conv, "manifest.json"), "w") as f:

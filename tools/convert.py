@@ -3,11 +3,12 @@
 
 Usage:
   convert.py --ftl-dat <path/to/ftl.dat> --out out/FTLPSP.PAK [--jobs N] [--preview DIR] [--only GLOB]
-             [--eboot EBOOT.PBP [--xmb-music]]
+             [--eboot EBOOT.PBP [--no-xmb-music]]
 
 With an EBOOT.PBP (--eboot, or EBOOT.PBP next to the tools/ folder as in the converter zip), also writes
 EBOOT.PBP next to the PAK with the XMB icon and background (ICON0 / PIC1) made from the title screen art,
-and with --xmb-music the XMB hover music (SND0, needs ffmpeg + atracdenc; not in the browser).
+and the XMB hover music (SND0, 20 s of the title theme; needs the atracdenc encoder: prebuilt in the
+converter zip, in the browser the page's; --no-xmb-music leaves it out).
 Sections the EBOOT already has are kept.
 
 Nothing from the game is bundled with this tool; everything comes from the
@@ -210,14 +211,13 @@ def _write_eboot(dat, src: str, dst: str, music: bool, icon: bytes | None = None
         have = pbp.read(data)
         new = {k: v for k, v in pbp_art.art_from_dat(dat, icon, background).items() if not have[k + ".PNG"]}
         if music and not have["SND0.AT3"]:
-            import tempfile
-            with tempfile.TemporaryDirectory() as tmp:
-                src_ogg, at3 = os.path.join(tmp, "title.ogg"), os.path.join(tmp, "SND0.AT3")
-                with open(src_ogg, "wb") as f:
-                    f.write(dat.read(pbp_art.TITLE_TRACK))
-                pbp_art.make_snd0(src_ogg, at3, pbp_art.find_atracdenc(None), 0.0, pbp_art.MUSIC_SECONDS)
-                with open(at3, "rb") as f:
-                    new["SND0"] = f.read()
+            if pbp_art.have_encoder():
+                try:
+                    new["SND0"] = pbp_art.snd0_from_dat(dat)
+                except (Exception, SystemExit) as e:  # noqa: BLE001 - icon and background still go in
+                    print(f"  EBOOT.PBP: no XMB music ({e})")
+            else:
+                print("  EBOOT.PBP: no XMB music (atracdenc encoder not found)")
         out = pbp.replace(data, **new)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         with open(dst, "wb") as f:
@@ -248,8 +248,10 @@ def main(argv: list[str]) -> int:
                     "(default: EBOOT.PBP next to the tools folder, if there)")
     ap.add_argument("--xmb-icon", help="image for the XMB icon instead of the logo from the title screen")
     ap.add_argument("--xmb-background", help="image for the XMB background instead of the title screen")
-    ap.add_argument("--xmb-music", action="store_true",
-                    help="also add the XMB hover music to that EBOOT (needs ffmpeg and atracdenc)")
+    ap.add_argument("--no-xmb-music", dest="xmb_music", action="store_false",
+                    help="leave the XMB hover music (the title theme, needs the atracdenc encoder, which "
+                         "the converter zip and the web page bring) out of that EBOOT")
+    ap.add_argument("--xmb-music", dest="xmb_music", action="store_true", help=argparse.SUPPRESS)
     a = ap.parse_args(argv)
 
     t0 = time.time()

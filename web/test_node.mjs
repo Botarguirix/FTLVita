@@ -6,6 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { registerAt3 } from "./at3.js";
 
 const [site, pyodideDir, dat, exe, outPak, ...extra] = process.argv.slice(2);
 if (!outPak) {
@@ -24,6 +25,11 @@ for (const [mnt, file] of [["/in_dat", dat], ["/in_exe", exe], ["/out", outPak]]
   fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
   py.FS.mkdirTree(mnt);
   py.FS.mount(py.FS.filesystems.NODEFS, { root: path.dirname(path.resolve(file)) }, mnt);
+}
+const at3 = path.join(conv, "atracdenc.mjs");
+if (fs.existsSync(at3) && !(await registerAt3(py, pathToFileURL(path.resolve(at3)).href))) {
+  console.error("atracdenc.mjs did not load");
+  process.exit(3);
 }
 const args = ["--ftl-dat", "/in_dat/" + path.basename(dat), "--game-exe", "/in_exe/" + path.basename(exe),
   "--out", "/out/" + path.basename(outPak), ...extra];

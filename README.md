@@ -30,14 +30,14 @@ Everything comes from one page; you don't need the releases.
    from your FTL install, then press Convert. It takes a few minutes. Everything runs in the browser tab and
    nothing is uploaded ([web/README.md](web/README.md)).
 3. Download `FTLPSP.zip` and unzip it to the root of the memory stick. It holds `PSP/GAME/FTLPSP/` with the
-   game (the latest release's `EBOOT.PBP`, with the XMB icon and background added), `FTLPSP.PAK` and your
+   game (the latest release's `EBOOT.PBP`, with the XMB icon, background and hover music added), `FTLPSP.PAK` and your
    game executable.
 4. Start **FTL: Faster Than Light** from the XMB. The first start verifies the game files, which takes a few
    seconds.
 
 The XMB icon is the Steam store banner and the background the FTL wiki's title art, both fetched by the page;
-if they can't be fetched, both come from your game's title screen. To use another EBOOT than the latest
-release, pick it on the page.
+if they can't be fetched, both come from your game's title screen. The hover music is 20 s of the game's
+title theme. To use another EBOOT than the latest release, pick it on the page.
 
 ## Install with the offline converter (Python)
 
@@ -50,10 +50,11 @@ release, pick it on the page.
 
    On first run the converter installs Pillow and numpy into a local `.venv`. It takes about 15–30 s and
    writes `output/FTLPSP.PAK` (~160 MB), a copy of the game executable, and `output/EBOOT.PBP` (the game, with
-   the XMB icon and background made from the title screen; the release's own EBOOT has none, since they are
-   game art). If the converter can't find the executable next to `ftl.dat` (for example on macOS, where it is
+   the XMB icon and background made from the title screen and 20 s of the title theme as the hover music; the
+   release's own EBOOT has none, since they are game art). If the converter can't find the executable next to `ftl.dat` (for example on macOS, where it is
    `FTL.app/Contents/MacOS/FTL`), add `--game-exe /path/to/it`. `--xmb-icon IMAGE` / `--xmb-background IMAGE`
-   use other pictures, and `--xmb-music` adds the XMB hover music (needs ffmpeg and atracdenc).
+   use other pictures, and `--no-xmb-music` leaves the music out. The music encoder (atracdenc) is included for
+   Windows and Linux; on macOS put an [atracdenc](https://github.com/dcherednik/atracdenc) build on PATH.
 3. Copy everything in `output/` to the memory stick:
 
    ```

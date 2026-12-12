@@ -137,6 +137,7 @@ def entries() -> list[tuple[str, bytes, bool]]:
     if ogg:
         e.append(("audio/music/test_explore.ogg", ogg, False))
         e.append(("audio/waves/weapons/zap.ogg", _ogg(0.5, 660) or ogg, False))
+        e.append(("audio/music/bp_MUS_TitleScreen.ogg", _ogg(3.0, 330) or ogg, False))  # XMB music
     e.append(("readme.txt", b"skipped", False))
     return e
 

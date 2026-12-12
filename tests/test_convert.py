@@ -71,7 +71,21 @@ with tempfile.TemporaryDirectory() as d:
         im = Image.open(io.BytesIO(sec[n])) if sec[n] else None
         check(im is not None and im.size == size and im.mode == "RGB" and not im.info.get("interlace"),
               f"--eboot {n}: {im and (im.size, im.mode)}")
-    check(not sec["SND0.AT3"], "--eboot added SND0 without --xmb-music")
+    # XMB music (title theme) when the atracdenc encoder is there (converter zip, web page, or on PATH).
+    import pbp_art
+    with open(dat, "rb") as f:
+        has_title = b"bp_MUS_TitleScreen.ogg" in f.read()
+    if pbp_art.have_encoder() and has_title:
+        snd = sec["SND0.AT3"]
+        check(snd[:4] == b"RIFF" and b"smpl" in snd and b"fact" in snd and len(snd) < 400_000,
+              f"--eboot SND0: {len(snd)} B {snd[:4]!r}")
+        r = subprocess.run([sys.executable, "-I", os.path.join(TOOLS, "convert.py"), "--ftl-dat", dat,
+                            "--game-exe", exe, "--out", out, "--jobs", "1", "--only", "data/*", "--eboot", src,
+                            "--no-xmb-music"], capture_output=True, text=True)
+        with open(os.path.join(d, "eb", "EBOOT.PBP"), "rb") as f:
+            check(not pbp.read(f.read())["SND0.AT3"], "--no-xmb-music added SND0")
+    else:
+        check(not sec["SND0.AT3"], "SND0 without an encoder / title track")
     # Art already in the EBOOT is kept.
     with open(src, "wb") as f:
         f.write(pbp.write({"PARAM.SFO": sfo, "ICON0.PNG": b"mine", "DATA.PSP": prx}))

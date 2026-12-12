@@ -101,13 +101,18 @@ docs/              outline, mechanics notes, format notes (formats/ftl-dat.md, f
   `./bin/python -I tools/pbp_art.py --icon <logo> --background <art> --ftl-dat "<ftl.dat>"` writes
   `local/ICON0.PNG` (144x80), `local/PIC1.PNG` (480x272) and `local/SND0.AT3` (20 s of the title
   music, ATRAC3 LP2, ~325 KB, with the fact delay + smpl loop chunk the XMB needs; it stays silent over
-  ~400 KB or without smpl); then delete `build/psp/ftlpsp` and rebuild (the PBP repack doesn't track the art). SND0 needs ffmpeg
-  and atracdenc (built from source in `~/src/atracdenc`, with libsndfile in `~/src/local`).
+  ~400 KB or without smpl); then delete `build/psp/ftlpsp` and rebuild (the PBP repack doesn't track the art). With
+  `--ftl-dat` the clip is decoded by the audio helper (no ffmpeg); `--music FILE` needs ffmpeg. Encoder: atracdenc
+  (LGPL-2.1, never vendored): `sh tools/native/at3/build.sh native|windows|wasm OUTDIR` builds it from upstream at a pinned
+  commit (our `pcm_io_wav.cpp` replaces libsndfile; cmake + git; windows = mingw g++; wasm = emcmake). Found as
+  `tools/atracdenc[.exe]`, on PATH or `~/src/atracdenc/build/src/atracdenc`.
   The XMB title ("FTL: Faster Than Light") is set in CMakeLists.txt.
   Release EBOOTs carry no art (CI has no `local/`). Players get it from the converter: `--eboot EBOOT.PBP`
   (default: `EBOOT.PBP` next to `tools/`, as in the converter zip, which bundles it) writes `EBOOT.PBP` next to
   the PAK with ICON0 (logo crop) / PIC1 from `img/main_menus/main_base2.png`, keeping sections the EBOOT already has;
-  `--xmb-music` adds SND0 (offline only, ffmpeg + atracdenc). `--xmb-icon` / `--xmb-background IMG` override the sources. The web converter uses the latest release's EBOOT (pages.yml
+  SND0 (20 s of the title theme with fades) is added by default when an encoder is found (converter zip: prebuilt
+  Linux + Windows atracdenc in `tools/`; page: `web/at3.js` registers the wasm build as the Python module `ftl_at3`);
+  `--no-xmb-music` leaves it out. `--xmb-icon` / `--xmb-background IMG` override the sources. The web converter uses the latest release's EBOOT (pages.yml
   copies it into the site and reruns after each release; the user may pick another) and fetches the Steam header (icon) and the FTL wiki title art (background) in the page (CORS ok,
   re-encoded to PNG by the browser), falling back to ftl.dat's art.
   `tools/pbp.py info|set` reads / replaces PBP sections.
