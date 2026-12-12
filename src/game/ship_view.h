@@ -154,8 +154,17 @@ private:
     // Zoltan death blast (animations.xml energy_death: 10 frames / 0.5 s) at the spot the crewman fell.
     struct DeathFx {
         float x, y, t;
+        int room;  // hidden with the room when we have no sensor vision there
     };
     std::vector<DeathFx> deathFx_;
+    // Crystal lockdown art, picked from the game data by name (pickLockdownArt, logged "lockdownart:"):
+    // an animation (crystal shards growing) or a still image; lockT_ = seconds each room has been sealed.
+    const data::Anim* lockAnim_ = nullptr;
+    const data::AnimSheet* lockSheet_ = nullptr;
+    const gfx::Texture* lockTex_ = nullptr;
+    std::vector<float> lockT_;
+    void pickLockdownArt(const core::Pak& pak);
+    void drawLockdown(const View& v, const Ship& ship) const;
     std::vector<int> liveUid_;  // uids alive at the last tick
 
     std::vector<char> hidden_;  // per layout room index: no sensor vision (dark, crew/fires hidden)

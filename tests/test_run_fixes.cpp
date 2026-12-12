@@ -875,6 +875,39 @@ void testEnemyFtlReset() {
     FCHECK(enemy.ftlReady() && enemy.ftlCharge() == 1.0f);
 }
 
+// <escape timer="5"> (Mantis ships): once escaping, the FTL charge takes 5 s instead of the engines'
+// ~40 s. The timer is a charge time, not a delay from the start of the fight (docs/mechanics/events.md).
+void testEscapeTimer() {
+    data::ShipLayout L;
+    L.rooms[L.roomCount++] = data::Room{0, 0, 0, 2, 2};
+    data::ShipBlueprint bp;
+    bp.name = "TEST";
+    bp.health = 10;
+    bp.maxPower = 4;
+    data::ShipSystemDef e;
+    e.id = data::SYS_ENGINES;
+    e.room = 0;
+    e.power = e.maxPower = 1;
+    e.start = true;
+    bp.systems.push_back(e);
+    e.id = data::SYS_PILOT;  // level 2 helm flies without a pilot
+    e.power = e.maxPower = 2;
+    bp.systems.push_back(e);
+    game::Ship enemy;
+    enemy.init(bp, L, nullptr);
+    FCHECK(enemy.ftlReady());  // not escaping at the start of a fight
+    enemy.setFtlCharge(0.0f);
+    enemy.setFtlChargeTime(5.0f);
+    for (int i = 0; i < 45; ++i) enemy.tick(0.1f);
+    FCHECK(!enemy.ftlReady() && enemy.ftlCharge() > 0.8f);
+    for (int i = 0; i < 10; ++i) enemy.tick(0.1f);
+    FCHECK(enemy.ftlReady());
+    enemy.init(bp, L, nullptr);  // next enemy: engine-based again (~40 s at engines 1)
+    enemy.setFtlCharge(0.0f);
+    for (int i = 0; i < 100; ++i) enemy.tick(0.1f);
+    FCHECK(enemy.ftlCharge() < 0.3f);
+}
+
 // The fleet front is the arc drawn on the beacon map: at mid-height it is at the apex, toward the
 // top / bottom edge it bends back (left), so a beacon there left of the apex can still be safe.
 void testFleetArc() {
@@ -891,6 +924,7 @@ void testRunFixes() {
     testFleetArc();
     testIntruders();
     testEnemyFtlReset();
+    testEscapeTimer();
     testDistressKnown();
     testDiscardAugment();
     testDuplicateAugments();

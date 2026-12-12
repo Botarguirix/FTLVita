@@ -185,6 +185,7 @@ bool Ship::init(const data::ShipBlueprint& bp, const data::ShipLayout& layout, c
     shieldDrain_ = 0;
     superShield_ = superShieldMax_ = 0;
     ftlCharge_ = 1.0f;  // the enemy Ship is reused: a previous enemy's escape charge must not carry over
+    ftlChargeTime_ = 0.0f;
     autofire_ = false;
     chargePaused_ = false;
     nextUid_ = side_ * 1000 + 1;
@@ -1059,8 +1060,10 @@ void Ship::tickCombatSystems(float dt) {
     if (ftlCharge_ < 1.0f) {
         const SystemState* eng = system(data::SYS_ENGINES);
         if (eng && eng->power > 0 && eng->hacked <= 0 && system(data::SYS_PILOT) && pilotReady())
-            ftlCharge_ = fminf(1.0f, ftlCharge_ + dt * (1.0f + 0.25f * float(eng->power - 1)) *
-                                                (1.0f + augValue("FTL_BOOSTER", 0.25f)) / (40.0f * ftlJam_));
+            ftlCharge_ = fminf(1.0f, ftlCharge_ + (ftlChargeTime_ > 0.0f
+                                                       ? dt / (ftlChargeTime_ * ftlJam_)
+                                                       : dt * (1.0f + 0.25f * float(eng->power - 1)) *
+                                                             (1.0f + augValue("FTL_BOOSTER", 0.25f)) / (40.0f * ftlJam_)));
     }
     bool hacked = ws && ws->hacked > 0;
     // Manned: charge time cut by 10 / 15 / 20 % with the Weapons skill level (wiki "Crew skills").

@@ -2,6 +2,18 @@
 
 Newest first. Each item: commit, what to check. Copy `build/psp/EBOOT.PBP` (and `out/FTLPSP.PAK` when noted).
 
+## Lockdown art, target icons, Zoltan death blast, Mantis escapes — copy EBOOT.PBP + reconvert the PAK (untested on hardware, made without game data)
+
+- Crystal lockdown (L + Select with a Crystal, or a lockdown bomb): crystal shards from the game's art
+  encase the sealed room along all four walls, grow in, and shrink away at the end. Check the
+  `lockdownart:` log line names the crystal lockdown art (not a weapon); if it says `(none: drawn rim)`
+  or picks the wrong file, send the line.
+- Weapon targets: the game's numbered reticles (`targetart: ... numbered=4`), no black box, sharp
+  (the PAK must be reconverted: the reticles are now stored at 0.5 like the UI art).
+- A Zoltan dying: the green blast fits its tile; on the enemy ship it is not shown in rooms you can't see.
+- Mantis (and other) ships no longer start fights charging their FTL: they try to escape only once
+  their hull is down to the escape threshold; an `escape timer` sets how many seconds that charge takes.
+
 ## Sabotage bar, HUD order, system buttons, target icons, Overcharger icon — copy EBOOT.PBP (untested on hardware, made without game data)
 
 - Boarders sabotaging a system: its top working bar turns red right to left; on the enemy, the pips too.

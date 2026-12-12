@@ -946,7 +946,9 @@ struct ShipViewer {
     // Placed-target art for weapon aims: the game's own crosshair images found by name (a
     // "crosshair" + "placed" image outside img/mouse/, a green / friendly one for heal and repair
     // bombs on our ship), else the aiming cursor's crosshair. Logged as "targetart:".
-    std::string targetArt, targetArtOwn;
+    // targetArtNum[k]: the numbered placed-target art for weapon k+1 (img/misc/crosshairs_placed<k+1>.png
+    // in the game data: the reticle with the weapon's number drawn in), empty if missing.
+    std::string targetArt, targetArtOwn, targetArtNum[4];
     void scanTargetArt() {
         int best = 0, bestOwn = 0;
         for (int i = 0; i < pak.count(); ++i) {
@@ -957,6 +959,14 @@ struct ShipViewer {
                 n.compare(0, 10, "img/mouse/") == 0 || n.find(".png") == std::string::npos)
                 continue;
             const bool placed = n.find("placed") != std::string::npos;
+            {
+                const size_t p = n.rfind("placed");
+                const char d = p != std::string::npos && p + 6 < n.size() ? n[p + 6] : 0;
+                if (d >= '1' && d <= '4' && n.compare(p + 7, std::string::npos, ".png") == 0) {
+                    targetArtNum[d - '1'] = raw;
+                    continue;
+                }
+            }
             const bool green = n.find("green") != std::string::npos || n.find("friend") != std::string::npos;
             const bool odd = n.find("select") != std::string::npos || n.find("hover") != std::string::npos ||
                              n.find("invalid") != std::string::npos;
@@ -970,8 +980,11 @@ struct ShipViewer {
             if (green) take(bestOwn, targetArtOwn);
             else take(best, targetArt);
         }
-        if (targetArt.empty()) targetArt = "img/mouse/mouse_crosshairs_valid.png";
-        plat::log("targetart: %s own=%s", targetArt.c_str(), targetArtOwn.empty() ? "(tinted)" : targetArtOwn.c_str());
+        if (targetArt.empty()) targetArt = targetArtNum[0].empty() ? "img/mouse/mouse_crosshairs_valid.png" : targetArtNum[0];
+        int nums = 0;
+        for (const std::string& a : targetArtNum) nums += !a.empty();
+        plat::log("targetart: %s own=%s numbered=%d", targetArt.c_str(), targetArtOwn.empty() ? "(tinted)" : targetArtOwn.c_str(),
+                  nums);
     }
 
     // Combat layout (PSP): player ship centered in the left ~62% of the screen, enemy ship in a
@@ -4053,14 +4066,18 @@ struct ShipViewer {
             // weapon bar) beside the crosshair tells them apart.
             const int cx = int(vw.sx(wx)) + i * 3, cy = int(vw.sy(wy)) + i * 3;
             const bool powered = ws[size_t(i)].powered;
-            const std::string& art = own && !targetArtOwn.empty() ? targetArtOwn : targetArt;
+            // The game's numbered reticle (number drawn in the art) for weapons 1-4; heal / repair bombs on
+            // our ship keep the green art when there is one.
+            const bool numbered = i < 4 && !targetArtNum[i].empty() && !(own && !targetArtOwn.empty());
+            const std::string& art = numbered ? targetArtNum[i] : own && !targetArtOwn.empty() ? targetArtOwn : targetArt;
             const gfx::Texture* t = cache.get(art.c_str());
             uint32_t c = !powered ? rgba(150, 150, 150) : own ? rgba(90, 230, 120) : rgba(255, 90, 60);
             int half = 4;
             if (t) {
                 batch.flush();
-                // art drawn at its stored size, at most 18 px
-                const float sc = t->w > 18 ? 18.0f / float(t->w) : 1.0f;
+                // Art drawn 1:1 at its stored size (converted at 0.5, a clean 2:1 reduction) with no filtering,
+                // so it stays sharp; only unexpectedly large art is scaled down (at most 28 px).
+                const float sc = t->w > 28 ? 28.0f / float(t->w) : 1.0f;
                 const float w = floorf(float(t->w) * sc), h = floorf(float(t->h) * sc);
                 half = int(w / 2);
                 // own-ship art missing: the red crosshair tinted green; unpowered: greyed
@@ -4068,6 +4085,7 @@ struct ShipViewer {
                                     : own && targetArtOwn.empty() ? rgba(120, 255, 140) : 0xFFFFFFFFu;
                 plat::Sprite sp{float(cx) - floorf(w / 2), float(cy) - floorf(h / 2), w, h, 0, 0, float(t->w), float(t->h), tint};
                 plat::drawSprites(t->handle, &sp, 1, sc < 1.0f);
+                if (numbered) continue;  // the number is part of the art
             } else {
                 const int x = cx - 4, y = cy - 4;
                 batch.rect(x, y, 8, 1, c);
@@ -4079,9 +4097,13 @@ struct ShipViewer {
                 batch.flush();
                 char num[4];
                 snprintf(num, sizeof num, "%d", i + 1);
+                // Fallback (no numbered art): the number with a 1 px dark outline, no box.
                 const float nx = float(cx + half - 1), ny = float(cy - half - 6);
-                batch.rect(int(nx) - 1, int(ny) + 1, small->measure(num) + 2, 9, rgba(0, 0, 0, 170));
-                batch.flush();
+                const uint32_t o = rgba(0, 0, 0, 200);
+                small->draw(nx - 1, ny, num, o);
+                small->draw(nx + 1, ny, num, o);
+                small->draw(nx, ny - 1, num, o);
+                small->draw(nx, ny + 1, num, o);
                 small->draw(nx, ny, num, c);
             }
         }

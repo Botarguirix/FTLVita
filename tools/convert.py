@@ -64,7 +64,11 @@ UI_DIRS = [
     "img/people/*", "img/effects/*", "img/weapons/*",
 ]
 # Loading screen: full resolution (small art, drawn 1:1 at its original size: crisp).
-SCALE_OVERRIDES: list[tuple[str, float]] = [("img/main_menus/Loading_*", 1.0)] + [(p, UI_SCALE) for p in UI_DIRS]
+# Placed-target reticles (img/misc/crosshairs_placed<N>.png, the weapon number drawn in): drawn 1:1 by
+# the combat UI, so 0.5 like the UI art (0.375 + the renderer's downscale made them blurry).
+UI_FILES = ["img/misc/crosshairs*"]
+SCALE_OVERRIDES: list[tuple[str, float]] = [("img/main_menus/Loading_*", 1.0)] + [
+    (p, UI_SCALE) for p in UI_DIRS + UI_FILES]
 
 _worker_dat: FtlDat | None = None
 

@@ -85,6 +85,8 @@ bool ShipView::load(const core::Pak& pak, const data::AnimDb& anims, const data:
     anims_ = &anims;
     tc_ = &tc;
     doorT_.assign(layout_.doorCount, 0.0f);
+    lockT_.assign(size_t(layout_.roomCount), 0.0f);
+    pickLockdownArt(pak);
     selected_.clear();
     hoverRoom_ = -1;
     hoverDoor_ = -1;
@@ -228,6 +230,128 @@ bool ShipView::hiddenTile(const Ship& ship, int tx, int ty) const {
     return !hidden_.empty() && hiddenRoom(ship.roomAtPoint((tx + 0.5f) * data::kTile, (ty + 0.5f) * data::kTile));
 }
 
+// Crystal lockdown art (UNVERIFIED which file the original uses, docs/mechanics/crew.md): the best
+// match by name, first among data/animations.xml anims (crystal shards growing), else a still image
+// under img/ with "lockdown" in its name. Lockdown bomb weapon art is skipped.
+void ShipView::pickLockdownArt(const core::Pak& pak) {
+    lockAnim_ = nullptr;
+    lockSheet_ = nullptr;
+    lockTex_ = nullptr;
+    auto lower = [](std::string n) {
+        for (char& ch : n) ch = char(ch >= 'A' && ch <= 'Z' ? ch - 'A' + 'a' : ch);
+        return n;
+    };
+    auto has = [](const std::string& n, const char* w) { return n.find(w) != std::string::npos; };
+    auto weaponish = [&](const std::string& n) {
+        return has(n, "bomb") || has(n, "weapon") || has(n, "explosion") || has(n, "button") || has(n, "icon") ||
+               has(n, "launcher") || has(n, "projectile");
+    };
+    int best = 0;
+    std::string bestName;
+    for (const auto& kv : anims_->anims()) {
+        const std::string n = lower(kv.first);
+        const bool lock = has(n, "lockdown");
+        if (!(lock || (has(n, "crystal") && (has(n, "shard") || has(n, "lock")))) || weaponish(n)) continue;
+        const data::AnimSheet* sh = anims_->sheet(kv.second.sheet.c_str());
+        if (!sh || weaponish(lower(sh->path))) continue;
+        const int sc = 10 + lock * 4 + has(lower(sh->path), "img/effects/") * 2 + has(n, "crystal");
+        if (sc > best || (sc == best && (n.size() < bestName.size() || (n.size() == bestName.size() && n < bestName)))) {
+            best = sc;
+            bestName = n;
+            lockAnim_ = &kv.second;
+            lockSheet_ = sh;
+        }
+    }
+    if (lockSheet_) lockTex_ = hold(lockSheet_->path.c_str());
+    std::string img;
+    if (!lockTex_) {
+        lockAnim_ = nullptr;
+        lockSheet_ = nullptr;
+        for (int i = 0; i < pak.count(); ++i) {
+            const char* raw = pak.name(pak.entry(i));
+            const std::string n = lower(raw);
+            if (n.compare(0, 4, "img/") != 0 || !has(n, "lockdown") || !has(n, ".png") || weaponish(n)) continue;
+            if (img.empty() || n.size() < img.size() || (n.size() == img.size() && raw < img)) img = raw;
+        }
+        if (!img.empty()) lockTex_ = hold(img.c_str());
+    }
+    plat::log("lockdownart: %s%s%s", lockAnim_ ? bestName.c_str() : img.empty() ? "(none: drawn rim)" : img.c_str(),
+              lockSheet_ ? " sheet " : "", lockSheet_ ? lockSheet_->path.c_str() : "");
+}
+
+// Shards encase the room: along all four walls, pointing inward, every ~12 ship px with a fixed
+// per-room jitter; an anim grows over its length once, then holds its last frame,
+// and runs back the last 0.5 s before the lockdown ends. Look UNVERIFIED (observed in the original:
+// crystal clusters line the sealed room's walls).
+void ShipView::drawLockdown(const View& v, const Ship& ship) const {
+    if (!lockTex_) return;
+    const gfx::Texture* t = lockTex_;
+    int cols = 1, rows = 1, len = 1, col0 = 0, row = 0;
+    float tm = 1.0f;
+    if (lockAnim_ && lockSheet_) {
+        cols = gridCount(t->origW, lockSheet_->fw);
+        rows = gridCount(t->origH, lockSheet_->fh);
+        len = lockAnim_->length > 0 ? lockAnim_->length : 1;
+        col0 = lockAnim_->x;
+        row = rows - 1 - lockAnim_->y;  // desc y counts rows from the bottom
+        if (row < 0) row = 0;
+        if (col0 + len > cols) len = cols - col0 > 0 ? cols - col0 : 1;
+        tm = lockAnim_->time > 0 ? lockAnim_->time : 1.0f;
+    }
+    const float fu = float(t->w) / float(cols), fv = float(t->h) / float(rows);
+    const float fw = float(t->origW) / float(cols), fh = float(t->origH) / float(rows);  // world px
+    const float gx = gridX(), gy = gridY();
+    // Art taller than a tile is a whole-room overlay: one copy stretched over the room.
+    const bool overlay = fh > data::kTile * 1.2f || fw > data::kTile * 1.2f;
+    plat::Sprite sp[96];
+    int n = 0;
+    for (int i = 0; i < layout_.roomCount && i < int(lockT_.size()); ++i) {
+        const data::Room& r = layout_.rooms[i];
+        const float left = ship.roomLockdown(r.id);
+        if (left <= 0) continue;
+        const float age = fminf(lockT_[size_t(i)], left < 0.5f ? left / 0.5f * tm : tm);
+        int f = int(age / tm * float(len));
+        f = f < 0 ? 0 : f >= len ? len - 1 : f;
+        const float u0 = float(col0 + f) * fu, u1 = u0 + fu, v0 = float(row) * fv, v1 = v0 + fv;
+        const float rx = gx + r.x * data::kTile, ry = gy + r.y * data::kTile;
+        const float rw = r.w * data::kTile, rh = r.h * data::kTile;
+        if (overlay) {
+            if (n < 96) sp[n++] = plat::Sprite{v.sx(rx), v.sy(ry), rw * v.scale, rh * v.scale, u0, v0, u1, v1, 0xFFFFFFFF};
+            continue;
+        }
+        // All four walls, art pointing into the room: as stored on the top wall, upside down on the
+        // bottom, a quarter turn on the left / right walls (dst rect = final screen rect).
+        const float stride = 12.0f, w = fw * v.scale, hh = fh * v.scale;
+        uint32_t hs = uint32_t(r.id) * 2654435761u + 12345u;
+        auto jit = [&hs] {
+            hs = hs * 1103515245u + 12345u;
+            return float((hs >> 16) % 6u);
+        };
+        for (float x = 0; x + fw * 0.5f <= rw && n < 92; x += stride) {
+            const float sx = v.sx(rx + fmaxf(0.0f, fminf(rw - fw, x + jit())));
+            sp[n++] = plat::Sprite{sx, v.sy(ry), w, hh, u0, v0, u1, v1, 0xFFFFFFFF};  // top
+            plat::Sprite b{sx, v.sy(ry + rh) - hh, w, hh, u0, v0, u1, v1, 0xFFFFFFFF};
+            b.rot = 2;  // half turn + mirror = upside down
+            b.flipX = true;
+            sp[n++] = b;
+        }
+        for (float y = fh * 0.5f; y + fw <= rh - fh * 0.5f && n < 92; y += stride) {
+            const float sy = v.sy(ry + fmaxf(0.0f, fminf(rh - fw, y + jit())));
+            plat::Sprite l{v.sx(rx), sy, hh, w, u0, v0, u1, v1, 0xFFFFFFFF};
+            l.rot = 3;  // top-wall art turned so its base sits on the left wall
+            sp[n++] = l;
+            plat::Sprite rr{v.sx(rx + rw) - hh, sy, hh, w, u0, v0, u1, v1, 0xFFFFFFFF};
+            rr.rot = 1;
+            sp[n++] = rr;
+        }
+        if (n >= 64) {  // big rooms: draw this batch before the next room
+            plat::drawSprites(t->handle, sp, n, true);
+            n = 0;
+        }
+    }
+    if (n) plat::drawSprites(t->handle, sp, n, true);
+}
+
 void ShipView::drawTileAnims(const View& v, const Ship& ship) const {
     struct Fx {
         const char* anim;
@@ -322,6 +446,8 @@ void ShipView::tick(float dt, const Ship& ship) {
         float d = (ship.doorOpen(int(i)) ? 1.0f : -1.0f) * dt * 4.0f;  // ~0.25 s (UNVERIFIED)
         doorT_[i] = fminf(1.0f, fmaxf(0.0f, doorT_[i] + d));
     }
+    for (int i = 0; i < layout_.roomCount && i < int(lockT_.size()); ++i)
+        lockT_[size_t(i)] = ship.roomLockdown(layout_.rooms[i].id) > 0 ? lockT_[size_t(i)] + dt : 0.0f;
     for (DeathFx& f : deathFx_) f.t += dt;
     for (size_t i = 0; i < deathFx_.size();)
         if (deathFx_[i].t >= 0.5f) deathFx_.erase(deathFx_.begin() + long(i));
@@ -331,7 +457,7 @@ void ShipView::tick(float dt, const Ship& ship) {
         const int i = ship.crewIndexByUid(uid);
         if (i < 0) continue;
         const Crew& c = ship.crew(i);
-        if (!c.alive && c.race == "energy" && deathFx_.size() < 16) deathFx_.push_back({ship.crewDrawX(i), c.y, 0.0f});
+        if (!c.alive && c.race == "energy" && deathFx_.size() < 16) deathFx_.push_back({ship.crewDrawX(i), c.y, 0.0f, c.room});
     }
     liveUid_.clear();
     for (int i = 0; i < ship.crewCount(); ++i)
@@ -626,19 +752,22 @@ void ShipView::draw(const View& v, gfx::QuadBatch& qb, const Ship& ship) const {
     }
     qb.flush();
 
-    // Crystal lockdown: translucent light-blue coating over the sealed room.
+    // Crystal lockdown: the game's crystal art over the sealed room (drawLockdown); a light-blue
+    // coating under it, and the old drawn rim only when the data has no lockdown art.
     for (int i = 0; i < layout_.roomCount; ++i) {
         const data::Room& r = layout_.rooms[i];
         if (ship.roomLockdown(r.id) <= 0) continue;
         int x = int(lroundf(v.sx(gx + r.x * data::kTile))), y = int(lroundf(v.sy(gy + r.y * data::kTile)));
         int w = int(lroundf(r.w * T)), h = int(lroundf(r.h * T));
-        qb.rect(x, y, w, h, rgba(110, 200, 255, 110));
+        qb.rect(x, y, w, h, rgba(110, 200, 255, lockTex_ ? 60 : 110));
+        if (lockTex_) continue;
         qb.rect(x + 1, y + 1, w - 2, 2, rgba(200, 240, 255, 200));
         qb.rect(x + 1, y + h - 3, w - 2, 2, rgba(200, 240, 255, 200));
         qb.rect(x + 1, y + 3, 2, h - 6, rgba(200, 240, 255, 200));
         qb.rect(x + w - 3, y + 3, 2, h - 6, rgba(200, 240, 255, 200));
     }
     qb.flush();
+    drawLockdown(v, ship);
 
     // Hacked room (docs/mechanics/hacking.md, look UNVERIFIED): a hacking drone on the room's system
     // rims it in the hacking purple (207,70,253, the colour of img/icons/s_hacked*.png); during a hack
@@ -815,12 +944,16 @@ void ShipView::draw(const View& v, gfx::QuadBatch& qb, const Ship& ship) const {
         }
     }
     if (const gfx::Texture* t = deathFx_.empty() ? nullptr : tc_->get("img/effects/explosion_big1_strip10_green.png")) {
-        const float fu = float(t->w) / 10.0f, w = float(t->origW) / 10.0f * k, h = float(t->origH) * k;
+        // Fitted into the crewman's tile (the strip is a ship-explosion sheet, far bigger than a cell).
+        const float fu = float(t->w) / 10.0f, fw = float(t->origW) / 10.0f, fh = float(t->origH);
+        const float fit = fminf(1.0f, float(data::kTile) / fmaxf(1.0f, fmaxf(fw, fh)));
+        const float w = fw * fit * v.scale, h = fh * fit * v.scale;
         for (const DeathFx& f : deathFx_) {
+            if (hiddenRoom(f.room)) continue;
             const int fr = int(f.t / 0.5f * 10.0f) > 9 ? 9 : int(f.t / 0.5f * 10.0f);
             const float cx = v.sx(gx + f.x), cy = v.sy(gy + f.y);
             plat::Sprite s{floorf(cx - w / 2 + 0.5f), floorf(cy - h / 2 + 0.5f), w, h, fr * fu, 0, (fr + 1) * fu, float(t->h), 0xFFFFFFFF};
-            plat::drawSprites(t->handle, &s, 1, false);
+            plat::drawSprites(t->handle, &s, 1, true);
         }
     }
     // Internal drones (repair / anti-personnel): small marker in their room (art TODO).

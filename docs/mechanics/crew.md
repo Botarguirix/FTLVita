@@ -85,7 +85,14 @@ Tests: `tests/test_crew.cpp` (4 + 4 in a 2x2 room, walking into an occupied room
 - A room is sealed while a lockdown bomb's timer runs (docs/mechanics/combat.md) or a hacking drone is
   attached to its system (game tooltip "Lockdown a system room...").
 - Sealed: no crew (own or boarders) walks in or out; they wait at the wall.
-- Locked rooms are drawn with a translucent light-blue coating (our own look).
+- Locked rooms are drawn with the game's crystal lockdown art (`ShipView::pickLockdownArt`: the best
+  match by name among animations.xml anims with "lockdown" / "crystal" + "shard", else an `img/` image
+  named "lockdown"; lockdown bomb weapon art skipped; logged `lockdownart:`). Shards encase the room
+  (user-observed: an animation of crystals encapsulating the room) along all four walls every ~12 ship px, the anim grows once, holds its last frame and runs back in the last
+  0.5 s; art bigger than a tile is stretched over the room. Over a faint light-blue coat. Placement
+  UNVERIFIED (observed: crystal clusters along the sealed room's walls); no art → the old drawn rim.
+- Zoltan death blast (`explosion_big1_strip10_green`, 10 frames / 0.5 s) is fitted into one tile and is
+  hidden in rooms we have no sensor vision of.
 
 ## Race abilities
 
