@@ -65,8 +65,27 @@ function onLog(text) {
   }
 }
 
+// The latest release's EBOOT.PBP, copied next to this page by the Pages deploy (eboot.json: {tag}).
+// Used when none is picked; without it the page still makes the PAK.
+async function fetchReleaseEboot() {
+  try {
+    const r = await fetch("EBOOT.PBP", { cache: "no-cache" });
+    if (!r.ok) return null;
+    const b = await r.blob();
+    const head = new Uint8Array(await b.slice(0, 4).arrayBuffer());
+    if (head[0] !== 0 || String.fromCharCode(head[1], head[2], head[3]) !== "PBP") return null;
+    return new File([b], "EBOOT.PBP");
+  } catch (_) {
+    return null;
+  }
+}
+fetch("eboot.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : null).then((j) => {
+  if (j && j.tag) $("ebootver").textContent = ` (${j.tag})`;
+}).catch(() => {});
+
 go.addEventListener("click", async () => {
-  const d = dat.files[0], e = exe.files[0], eb = $("eboot").files[0] || null;
+  const d = dat.files[0], e = exe.files[0];
+  let eb = $("eboot").files[0] || null;
   const problem = await checkInputs(d, e, eb);
   if (problem) {
     setStatus(problem, "err");
@@ -140,6 +159,11 @@ go.addEventListener("click", async () => {
   }
   worker.onerror = (ev) => finish(`Worker error: ${ev.message || ev}`, "err");
   let art = {};
+  if (!eb) {
+    setStatus("Fetching the latest EBOOT.PBP...");
+    eb = await fetchReleaseEboot();
+    if (!eb) onLog("No release EBOOT.PBP on this site: making the PAK only.");
+  }
   if (eb) {
     setStatus("Fetching the XMB art...");
     const [icon, background] = await Promise.all([fetchPng(XMB_ART.icon), fetchPng(XMB_ART.background)]);
