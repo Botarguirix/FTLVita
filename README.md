@@ -21,39 +21,47 @@ PSP data pack (`FTLPSP.PAK`), and the game checks at start-up that you have the 
 - FTL: Faster Than Light 1.6.x (Steam/GOG/Humble), installed on a PC.
 - A desktop browser (Chrome, Edge, Firefox) to run the converter, or Python 3.10 or newer for the offline one.
 
-## Install
+## Install in the browser (easiest)
 
-1. Download `FTLPSP-vX.Y.Z-psp.zip` from the latest [release](../../releases/latest). It contains the game
-   (`PSP/GAME/FTLPSP/EBOOT.PBP`).
-2. Make `FTLPSP.PAK` from your copy of FTL. Use either converter. Both also write a copy of the EBOOT with
-   the XMB icon and background; the release EBOOT has none, since they are game art.
-   - **In the browser:** open the [converter page](https://monk1mmmmm.github.io/ftl-psp/), pick your `ftl.dat`,
-     and the game executable (`FTLGame.exe` on Windows, the `FTL` binary on Linux / macOS), then press
-     Convert. The page takes the latest release's `EBOOT.PBP` by itself (you can pick another one). Everything runs in the browser tab, and nothing is uploaded.
-     It takes a few minutes ([web/README.md](web/README.md)). Download `FTLPSP.zip`: it holds
-     `PSP/GAME/FTLPSP/` with the EBOOT, the PAK and your game executable. The XMB icon is the Steam store
-     banner and the background the FTL wiki's title art, both fetched by the page; if they can't be fetched,
-     both come from your game's title screen.
-   - **Offline (Python):** unzip `FTLPSP-vX.Y.Z-converter.zip` from the release and run it:
-     - **Windows:** double-click `convert.bat`. It uses the default Steam install. For another location,
-       run `convert.bat "D:\Games\FTL\ftl.dat"`.
-     - **Linux/macOS:** run `./convert.sh "/path/to/ftl.dat"`.
+Everything comes from one page; you don't need the releases.
 
-     On first run the converter installs Pillow and numpy into a local `.venv`. It takes about 15–30 s and
-     writes `output/FTLPSP.PAK` (~160 MB), a copy of the game executable, and `output/EBOOT.PBP`.
-     If the converter can't find the executable next to `ftl.dat` (for example on macOS, where it is
-     `FTL.app/Contents/MacOS/FTL`), add `--game-exe /path/to/it`. The icon and background come from the
-     title screen; `--xmb-icon IMAGE` / `--xmb-background IMAGE` use other pictures, and `--xmb-music` adds
-     the XMB hover music (needs ffmpeg and atracdenc).
-3. Copy everything to the memory stick (from the browser: unzip `FTLPSP.zip` to the memory stick root):
-
-   ```
-   ms0:/PSP/GAME/FTLPSP/EBOOT.PBP     (from the converter: with the XMB icon and background; the psp zip's has none)
-   ms0:/PSP/GAME/FTLPSP/FTLPSP.PAK    (from the converter)
-   ms0:/PSP/GAME/FTLPSP/FTLGame.exe   (or FTL on Linux / macOS: same install the PAK was made from, same file name)
-   ```
+1. Open the [converter page](https://monk1mmmmm.github.io/ftl-psp/) in a desktop browser.
+2. Pick your `ftl.dat` and the game executable (`FTLGame.exe` on Windows, the `FTL` binary on Linux / macOS)
+   from your FTL install, then press Convert. It takes a few minutes. Everything runs in the browser tab and
+   nothing is uploaded ([web/README.md](web/README.md)).
+3. Download `FTLPSP.zip` and unzip it to the root of the memory stick. It holds `PSP/GAME/FTLPSP/` with the
+   game (the latest release's `EBOOT.PBP`, with the XMB icon and background added), `FTLPSP.PAK` and your
+   game executable.
 4. Start **FTL: Faster Than Light** from the XMB. The first start verifies the game files, which takes a few
    seconds.
+
+The XMB icon is the Steam store banner and the background the FTL wiki's title art, both fetched by the page;
+if they can't be fetched, both come from your game's title screen. To use another EBOOT than the latest
+release, pick it on the page.
+
+## Install with the offline converter (Python)
+
+1. Download `FTLPSP-vX.Y.Z-converter.zip` from the latest [release](../../releases/latest) and unzip it. It
+   includes the game's `EBOOT.PBP`.
+2. Run it:
+   - **Windows:** double-click `convert.bat`. It uses the default Steam install. For another location,
+     run `convert.bat "D:\Games\FTL\ftl.dat"`.
+   - **Linux/macOS:** run `./convert.sh "/path/to/ftl.dat"`.
+
+   On first run the converter installs Pillow and numpy into a local `.venv`. It takes about 15–30 s and
+   writes `output/FTLPSP.PAK` (~160 MB), a copy of the game executable, and `output/EBOOT.PBP` (the game, with
+   the XMB icon and background made from the title screen; the release's own EBOOT has none, since they are
+   game art). If the converter can't find the executable next to `ftl.dat` (for example on macOS, where it is
+   `FTL.app/Contents/MacOS/FTL`), add `--game-exe /path/to/it`. `--xmb-icon IMAGE` / `--xmb-background IMAGE`
+   use other pictures, and `--xmb-music` adds the XMB hover music (needs ffmpeg and atracdenc).
+3. Copy everything in `output/` to the memory stick:
+
+   ```
+   ms0:/PSP/GAME/FTLPSP/EBOOT.PBP
+   ms0:/PSP/GAME/FTLPSP/FTLPSP.PAK
+   ms0:/PSP/GAME/FTLPSP/FTLGame.exe   (or FTL on Linux / macOS: same install the PAK was made from, same file name)
+   ```
+4. Start **FTL: Faster Than Light** from the XMB.
 
 Controls are listed in [docs/controls.md](docs/controls.md).
 
