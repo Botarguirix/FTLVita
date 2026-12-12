@@ -1,4 +1,5 @@
 // Page logic: file pickers, runs the converter worker, offers the PAK for download.
+import { makeZip } from "./zip.js";
 const $ = (id) => document.getElementById(id);
 const dat = $("dat"), exe = $("exe"), go = $("go"), status = $("status"), bar = $("bar"), log = $("log");
 let worker = null, busy = false, urls = [];
@@ -87,7 +88,10 @@ go.addEventListener("click", async () => {
     if (m.type === "log") onLog(m.text);
     else if (m.type === "stage") setStatus(m.text);
     else if (m.type === "error") finish(`Failed: ${m.text}`, "err");
-    else if (m.type === "done") {
+    else if (m.type === "done") onDone(m, d, e);
+  };
+  async function onDone(m, d, e) {
+    {
       const secs = Math.round((performance.now() - t0) / 1000);
       if (m.pak) {
         const u = URL.createObjectURL(m.pak);
@@ -108,12 +112,32 @@ go.addEventListener("click", async () => {
         $("dlrep").href = u;
       }
       $("dlrep").hidden = !m.report;
+      $("dlzip").hidden = true;
+      if (m.pak) {
+        // Everything for the memory stick in one download: PSP/GAME/FTLPSP/ with the EBOOT (if one was
+        // picked), the PAK and the very game executable the PAK was made from, under its own name.
+        setStatus("Packing the zip...");
+        try {
+          const dir = "PSP/GAME/FTLPSP/";
+          const files = [];
+          if (m.eboot) files.push({ name: dir + "EBOOT.PBP", data: m.eboot });
+          files.push({ name: dir + "FTLPSP.PAK", data: m.pak }, { name: dir + e.name, data: e });
+          const zip = await makeZip(files);
+          const u = URL.createObjectURL(zip);
+          urls.push(u);
+          $("dlzip").href = u;
+          $("dlzip").textContent = `Download FTLPSP.zip (${(zip.size / 1048576).toFixed(1)} MB)`;
+          $("dlzip").hidden = false;
+        } catch (err) {
+          onLog(`zip: ${err && err.message || err}`);
+        }
+      }
       if (m.rc === 0) finish(`Done in ${secs} s.`, "ok");
       else if (m.pak) finish(`Done in ${secs} s, with errors (see the log). The PAK may be incomplete.`, "warn");
       else finish("Conversion failed, see the log.", "err");
       bar.value = 1;
     }
-  };
+  }
   worker.onerror = (ev) => finish(`Worker error: ${ev.message || ev}`, "err");
   let art = {};
   if (eb) {
