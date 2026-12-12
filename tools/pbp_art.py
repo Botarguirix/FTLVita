@@ -17,6 +17,7 @@ CMake packs whichever files exist (re-run the PSP configure after adding one).
 from __future__ import annotations
 
 import argparse
+import io
 import os
 import shutil
 import struct
@@ -27,6 +28,10 @@ import tempfile
 from PIL import Image
 
 TITLE_TRACK = "audio/music/bp_MUS_TitleScreen.ogg"
+# The title screen art (1280x720: planet, ships, "FTL" logo top right), source of the converter's XMB art.
+TITLE_ART = "img/main_menus/main_base2.png"
+# ICON0 crop of it in 1280x720 coordinates: the white logo on the starfield (~144:80).
+ICON_BOX = (760, 0, 1280, 289)
 # The XMB loads SND0 into a small buffer. Reported limits (psp-game-preview-crop, MIT): a 25 s /
 # ~414 KB clip did not play, 16 s / ~265 KB did; keep it under ~400 KB. ATRAC3 LP2 is
 # 132 kbit/s = 16.5 KB/s, so 20 s ~ 330 KB.
@@ -49,6 +54,53 @@ def fit(im: Image.Image, w: int, h: int, anchor_x: float = 0.5) -> Image.Image:
         y0 = (sh - ch) // 2
         im = im.crop((0, y0, sw, y0 + ch))
     return im.resize((w, h), Image.LANCZOS)
+
+
+def png_bytes(im: Image.Image) -> bytes:
+    """8-bit RGB, non-interlaced PNG: the form the XMB (PSP and Adrenaline) shows."""
+    b = io.BytesIO()
+    im.convert("RGB").save(b, "PNG", optimize=True)
+    return b.getvalue()
+
+
+def _open(data: bytes) -> Image.Image | None:
+    """Image on black (transparency flattened), or None if it can't be read."""
+    try:
+        im = Image.open(io.BytesIO(data))
+        im.load()
+    except Exception:  # noqa: BLE001
+        return None
+    if im.mode in ("RGBA", "LA", "P", "PA"):
+        bg = Image.new("RGBA", im.size, (0, 0, 0, 255))
+        im = Image.alpha_composite(bg, im.convert("RGBA"))
+    return im.convert("RGB")
+
+
+def art_from_dat(dat, icon: bytes | None = None, background: bytes | None = None) -> dict[str, bytes]:
+    """XMB icon + background (no subprocesses, Pyodide-safe). `icon` / `background`: image files to use
+    instead (the web converter passes the Steam header and the wiki title art when it can fetch them);
+    otherwise, or if one can't be read, the icon is the logo and the background the whole title screen
+    of the user's ftl.dat. Keys as tools/pbp.py replace() takes them; empty where there is no art."""
+    out = {}
+    ic = _open(icon) if icon else None
+    bk = _open(background) if background else None
+    title = None
+    if ic is None or bk is None:
+        try:
+            title = _open(dat.read(TITLE_ART))
+        except Exception:  # noqa: BLE001 - not in this ftl.dat
+            title = None
+    if ic is None and title is not None:
+        sx, sy = title.width / 1280, title.height / 720
+        ic = title.crop((round(ICON_BOX[0] * sx), round(ICON_BOX[1] * sy),
+                         round(ICON_BOX[2] * sx), round(ICON_BOX[3] * sy)))
+    if bk is None:
+        bk = title
+    if ic is not None:
+        out["ICON0"] = png_bytes(fit(ic, 144, 80))
+    if bk is not None:
+        out["PIC1"] = png_bytes(fit(bk, 480, 272))
+    return out
 
 
 def find_atracdenc(given: str | None) -> str:
