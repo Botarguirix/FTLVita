@@ -189,14 +189,26 @@ def _default_eboot() -> str | None:
     return p if os.path.isfile(p) else None
 
 
-def _write_eboot(dat, src: str, dst: str, music: bool) -> dict:
+def _read_opt(path: str | None) -> bytes | None:
+    if not path:
+        return None
+    try:
+        with open(path, "rb") as f:
+            return f.read()
+    except OSError as e:
+        print(f"  {path}: {e}, using the title screen art")
+        return None
+
+
+def _write_eboot(dat, src: str, dst: str, music: bool, icon: bytes | None = None,
+                 background: bytes | None = None) -> dict:
     """Copy of the EBOOT with the XMB art filled in where it has none. The release EBOOT carries no
     art (it is made from game assets), so this is how players get it."""
     try:
         with open(src, "rb") as f:
             data = f.read()
         have = pbp.read(data)
-        new = {k: v for k, v in pbp_art.art_from_dat(dat).items() if not have[k + ".PNG"]}
+        new = {k: v for k, v in pbp_art.art_from_dat(dat, icon, background).items() if not have[k + ".PNG"]}
         if music and not have["SND0.AT3"]:
             import tempfile
             with tempfile.TemporaryDirectory() as tmp:
@@ -234,6 +246,8 @@ def main(argv: list[str]) -> int:
                          "about twice the PAK size for music)")
     ap.add_argument("--eboot", help="EBOOT.PBP to copy next to the PAK with the XMB icon and background added "
                     "(default: EBOOT.PBP next to the tools folder, if there)")
+    ap.add_argument("--xmb-icon", help="image for the XMB icon instead of the logo from the title screen")
+    ap.add_argument("--xmb-background", help="image for the XMB background instead of the title screen")
     ap.add_argument("--xmb-music", action="store_true",
                     help="also add the XMB hover music to that EBOOT (needs ffmpeg and atracdenc)")
     a = ap.parse_args(argv)
@@ -333,7 +347,8 @@ def main(argv: list[str]) -> int:
     eboot_in = a.eboot or _default_eboot()
     if eboot_in:
         report["eboot"] = _write_eboot(dat, eboot_in, os.path.join(os.path.dirname(os.path.abspath(a.out)),
-                                                                   "EBOOT.PBP"), a.xmb_music)
+                                                                   "EBOOT.PBP"), a.xmb_music,
+                                       _read_opt(a.xmb_icon), _read_opt(a.xmb_background))
         if report["eboot"].get("error"):
             report["errors"].append({"name": "EBOOT.PBP", "error": report["eboot"]["error"]})
     rep_path = os.path.splitext(a.out)[0] + "_report.json"

@@ -80,6 +80,23 @@ with tempfile.TemporaryDirectory() as d:
     with open(os.path.join(d, "eb", "EBOOT.PBP"), "rb") as f:
         sec = pbp.read(f.read())
     check(sec["ICON0.PNG"] == b"mine" and sec["PIC1.PNG"], "--eboot replaced existing ICON0")
+    # --xmb-icon / --xmb-background (what the web converter passes when it can fetch the art); a file that
+    # isn't an image falls back to the title screen.
+    with open(src, "wb") as f:
+        f.write(pbp.write({"PARAM.SFO": sfo, "DATA.PSP": prx}))
+    icon, bad = os.path.join(d, "icon.jpg"), os.path.join(d, "bad.png")
+    Image.new("RGB", (460, 215), (200, 10, 10)).save(icon)
+    with open(bad, "wb") as f:
+        f.write(b"not an image")
+    r = subprocess.run([sys.executable, "-I", os.path.join(TOOLS, "convert.py"), "--ftl-dat", dat, "--game-exe", exe,
+                        "--out", out, "--jobs", "1", "--only", "data/*", "--eboot", src,
+                        "--xmb-icon", icon, "--xmb-background", bad], capture_output=True, text=True)
+    check(r.returncode == 0, f"--xmb-icon: rc {r.returncode}\n{r.stdout}{r.stderr}")
+    with open(os.path.join(d, "eb", "EBOOT.PBP"), "rb") as f:
+        sec = pbp.read(f.read())
+    im = Image.open(io.BytesIO(sec["ICON0.PNG"]))
+    check(im.size == (144, 80) and abs(im.getpixel((70, 40))[0] - 200) < 8 and im.getpixel((70, 40))[1] < 20, "--xmb-icon not used")
+    check(Image.open(io.BytesIO(sec["PIC1.PNG"])).size == (480, 272), "--xmb-background fallback")
 
 print("convert tests:", "OK" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

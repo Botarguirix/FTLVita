@@ -14,6 +14,30 @@ function refresh() {
 dat.addEventListener("change", refresh);
 exe.addEventListener("change", refresh);
 
+// XMB art the EBOOT gets when these can be fetched (Steam store header for the icon, the FTL wiki's
+// title art for the background); otherwise the converter uses the title screen from ftl.dat.
+const XMB_ART = {
+  icon: "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/212680/header.jpg",
+  background: "https://static.wikia.nocookie.net/ftl/images/c/c6/FTL.png/revision/latest?path-prefix=ru",
+};
+
+// Fetches an image and re-encodes it as PNG (the browser decodes JPEG / WebP, so Pillow needn't).
+async function fetchPng(url) {
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 15000);
+    const r = await fetch(url, { mode: "cors", signal: ctl.signal });
+    clearTimeout(timer);
+    if (!r.ok) return null;
+    const bm = await createImageBitmap(await r.blob());
+    const c = new OffscreenCanvas(bm.width, bm.height);
+    c.getContext("2d").drawImage(bm, 0, 0);
+    return await c.convertToBlob({ type: "image/png" });
+  } catch (_) {
+    return null;
+  }
+}
+
 // Quick sanity checks before spending minutes on a conversion.
 async function checkInputs(d, e, eb) {
   const magic = new Uint8Array(await d.slice(0, 4).arrayBuffer());
@@ -91,7 +115,13 @@ go.addEventListener("click", async () => {
     }
   };
   worker.onerror = (ev) => finish(`Worker error: ${ev.message || ev}`, "err");
-  worker.postMessage({ cmd: "convert", dat: d, exe: e, eboot: eb, rate: +$("rate").value, music: $("music").checked });
+  let art = {};
+  if (eb) {
+    setStatus("Fetching the XMB art...");
+    const [icon, background] = await Promise.all([fetchPng(XMB_ART.icon), fetchPng(XMB_ART.background)]);
+    art = { icon, background };
+  }
+  worker.postMessage({ cmd: "convert", dat: d, exe: e, eboot: eb, art, rate: +$("rate").value, music: $("music").checked });
 });
 
 function finish(text, cls) {

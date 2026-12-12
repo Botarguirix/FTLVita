@@ -63,20 +63,44 @@ def png_bytes(im: Image.Image) -> bytes:
     return b.getvalue()
 
 
-def art_from_dat(dat) -> dict[str, bytes]:
-    """XMB icon (the logo) + background (the whole screen) made from the title screen art of the user's ftl.dat (no subprocesses,
-    Pyodide-safe). Keys as tools/pbp.py replace() takes them; empty if the art is missing."""
+def _open(data: bytes) -> Image.Image | None:
+    """Image on black (transparency flattened), or None if it can't be read."""
     try:
-        im = Image.open(io.BytesIO(dat.read(TITLE_ART)))
+        im = Image.open(io.BytesIO(data))
         im.load()
-    except Exception:  # noqa: BLE001 - not in this ftl.dat / unreadable: no art
-        return {}
-    if im.mode in ("RGBA", "LA", "P"):
+    except Exception:  # noqa: BLE001
+        return None
+    if im.mode in ("RGBA", "LA", "P", "PA"):
         bg = Image.new("RGBA", im.size, (0, 0, 0, 255))
         im = Image.alpha_composite(bg, im.convert("RGBA"))
-    sx, sy = im.width / 1280, im.height / 720
-    box = (round(ICON_BOX[0] * sx), round(ICON_BOX[1] * sy), round(ICON_BOX[2] * sx), round(ICON_BOX[3] * sy))
-    return {"ICON0": png_bytes(fit(im.crop(box), 144, 80)), "PIC1": png_bytes(fit(im, 480, 272))}
+    return im.convert("RGB")
+
+
+def art_from_dat(dat, icon: bytes | None = None, background: bytes | None = None) -> dict[str, bytes]:
+    """XMB icon + background (no subprocesses, Pyodide-safe). `icon` / `background`: image files to use
+    instead (the web converter passes the Steam header and the wiki title art when it can fetch them);
+    otherwise, or if one can't be read, the icon is the logo and the background the whole title screen
+    of the user's ftl.dat. Keys as tools/pbp.py replace() takes them; empty where there is no art."""
+    out = {}
+    ic = _open(icon) if icon else None
+    bk = _open(background) if background else None
+    title = None
+    if ic is None or bk is None:
+        try:
+            title = _open(dat.read(TITLE_ART))
+        except Exception:  # noqa: BLE001 - not in this ftl.dat
+            title = None
+    if ic is None and title is not None:
+        sx, sy = title.width / 1280, title.height / 720
+        ic = title.crop((round(ICON_BOX[0] * sx), round(ICON_BOX[1] * sy),
+                         round(ICON_BOX[2] * sx), round(ICON_BOX[3] * sy)))
+    if bk is None:
+        bk = title
+    if ic is not None:
+        out["ICON0"] = png_bytes(fit(ic, 144, 80))
+    if bk is not None:
+        out["PIC1"] = png_bytes(fit(bk, 480, 272))
+    return out
 
 
 def find_atracdenc(given: str | None) -> str:
