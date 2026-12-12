@@ -33,6 +33,7 @@ public:
     const AnimSheet* sheet(const char* name) const;
     const Anim* anim(const char* name) const;
     const WeaponAnim* weaponAnim(const char* name) const;
+    const std::unordered_map<std::string, Anim>& anims() const { return anims_; }
 
 private:
     std::unordered_map<std::string, AnimSheet> sheets_;

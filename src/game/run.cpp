@@ -1112,7 +1112,7 @@ void Run::setupEncounter(const std::string& shipName, bool hostile) {
     }
     if (encounter_->hasSurrender && rng_.below(100) < uint32_t(encounter_->surrenderChance * 100))
         surrenderAt_ = rng_.range(encounter_->surrenderMin, encounter_->surrenderMax);
-    if (encounter_->hasEscape && encounter_->escapeTimer <= 0 && rng_.below(100) < uint32_t(encounter_->escapeChance * 100))
+    if (encounter_->hasEscape && rng_.below(100) < uint32_t(encounter_->escapeChance * 100))
         escapeAt_ = rng_.range(encounter_->escapeMin, encounter_->escapeMax);
 }
 
@@ -1912,15 +1912,13 @@ bool Run::tickCombat(float dt, Battle& battle, Ship& enemy) {
         return true;
     }
     if (!encounter_) return false;
-    // Escape: timer-based, or after taking enough damage (enemy charges its FTL drive).
-    if (encounter_->escapeTimer > 0 && combatTime_ >= encounter_->escapeTimer && !escaping_) {
-        escaping_ = true;
-        enemy.setFtlCharge(0.85f);
-        toast = "The enemy ship is charging its FTL drive!";
-    }
+    // Escape: once the hull is down to the rolled threshold the enemy charges its FTL drive, in
+    // <escape timer> seconds when given (e.g. Mantis ships, timer="5"), else at its engines' rate.
+    // The timer is a charge time, not a delay from the start of the fight (docs/mechanics/events.md).
     if (escapeAt_ >= 0 && !escaping_ && enemy.hull() <= escapeAt_) {
         escaping_ = true;
         enemy.setFtlCharge(0.0f);
+        enemy.setFtlChargeTime(encounter_->escapeTimer > 0 ? encounter_->escapeTimer : 0.0f);
         // The ship's <escape load="..."> event (e.g. PIRATE_ESCAPE: "...powering up its FTL. It's
         // trying to escape!") as a dialog over the paused fight, like a surrender offer.
         int idx = ev_->resolve(encounter_->escape, rng_);
