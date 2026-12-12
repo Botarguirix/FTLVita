@@ -10,6 +10,8 @@ export async function registerAt3(py, moduleUrl) {
   } catch (e) {
     return false;
   }
+  // A new instance per conversion: drop the one Python imported last time (it has exited).
+  py.runPython("import sys; sys.modules.pop('ftl_at3', None)");
   py.registerJsModule("ftl_at3", {
     encode(wav) {
       let data;
