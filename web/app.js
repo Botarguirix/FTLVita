@@ -23,22 +23,94 @@ const XMB_ART = {
   background: "https://static.wikia.nocookie.net/ftl/images/c/c6/FTL.png/revision/latest?path-prefix=ru",
 };
 
-// Fetches an image and re-encodes it as PNG (the browser decodes JPEG / WebP, so Pillow needn't).
-async function fetchPng(url) {
+// Icon crop: the Steam banner keeps its right side (the logo); own pictures are centred.
+const STEAM_ICON_ANCHOR = 1.0;
+
+async function fetchBlob(url) {
   try {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 15000);
     const r = await fetch(url, { mode: "cors", signal: ctl.signal });
     clearTimeout(timer);
-    if (!r.ok) return null;
-    const bm = await createImageBitmap(await r.blob());
-    const c = new OffscreenCanvas(bm.width, bm.height);
-    c.getContext("2d").drawImage(bm, 0, 0);
-    return await c.convertToBlob({ type: "image/png" });
+    return r.ok ? await r.blob() : null;
   } catch (_) {
     return null;
   }
 }
+
+// Crops an image to the w:h aspect at its own resolution (anchorX: share of the spare width cut on the
+// left, height centred) and re-encodes it as PNG, so Pillow needn't decode JPEG / WebP; the converter
+// scales it to the XMB size. Draws the scaled result into `canvas` as the preview. null if unreadable.
+async function cropPng(blob, w, h, anchorX, canvas) {
+  const bm = await createImageBitmap(blob);
+  let sx = 0, sy = 0, sw = bm.width, sh = bm.height;
+  if (sw / sh > w / h) {
+    sw = Math.round(sh * w / h);
+    sx = Math.round((bm.width - sw) * anchorX);
+  } else {
+    sh = Math.round(sw * h / w);
+    sy = Math.floor((bm.height - sh) / 2);
+  }
+  const c = new OffscreenCanvas(sw, sh);
+  c.getContext("2d").drawImage(bm, sx, sy, sw, sh, 0, 0, sw, sh);
+  const g = canvas.getContext("2d");
+  g.imageSmoothingQuality = "high";
+  g.clearRect(0, 0, canvas.width, canvas.height);
+  g.drawImage(c, 0, 0, canvas.width, canvas.height);
+  return await c.convertToBlob({ type: "image/png" });
+}
+
+function placeholder(canvas, text) {
+  const g = canvas.getContext("2d");
+  g.fillStyle = "#000";
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.fillStyle = "#9aa0aa";
+  g.font = "12px system-ui, sans-serif";
+  g.textAlign = "center";
+  g.fillText(text, canvas.width / 2, canvas.height / 2 + 4);
+}
+
+// The pictures the EBOOT gets: PNG blobs, or null for "cut from the title screen in ftl.dat".
+const art = { icon: null, background: null };
+const fetched = { icon: null, background: null };  // the store / wiki originals, for "Back to default"
+
+async function showDefaults() {
+  const parts = [["icon", $("icon0"), 144, 80, STEAM_ICON_ANCHOR], ["background", $("pic1"), 480, 272, 0.5]];
+  const missed = [];
+  for (const [key, canvas, w, h, anchor] of parts) {
+    art[key] = null;
+    if (fetched[key]) art[key] = await cropPng(fetched[key], w, h, anchor, canvas).catch(() => null);
+    if (!art[key]) {
+      placeholder(canvas, "from your title screen");
+      missed.push(key);
+    }
+  }
+  $("artnote").textContent = missed.length
+    ? `The ${missed.join(" and the ")} couldn't be fetched, so ${missed.length > 1 ? "they" : "it"} will be cut ` +
+      "from your game's title screen."
+    : "";
+}
+
+placeholder($("icon0"), "fetching...");
+placeholder($("pic1"), "fetching...");
+Promise.all([fetchBlob(XMB_ART.icon), fetchBlob(XMB_ART.background)]).then(([i, b]) => {
+  fetched.icon = i;
+  fetched.background = b;
+  return showDefaults();
+});
+$("myicon").addEventListener("change", async (e) => {
+  const f = e.target.files[0];
+  if (f) art.icon = await cropPng(f, 144, 80, 0.5, $("icon0")).catch(() => art.icon);
+});
+$("mypic").addEventListener("change", async (e) => {
+  const f = e.target.files[0];
+  if (f) art.background = await cropPng(f, 480, 272, 0.5, $("pic1")).catch(() => art.background);
+});
+$("artreset").addEventListener("click", () => {
+  $("myicon").value = "";
+  $("mypic").value = "";
+  showDefaults();
+});
 
 // Quick sanity checks before spending minutes on a conversion.
 async function checkInputs(d, e, eb) {
@@ -159,18 +231,13 @@ go.addEventListener("click", async () => {
     }
   }
   worker.onerror = (ev) => finish(`Worker error: ${ev.message || ev}`, "err");
-  let art = {};
   if (!eb) {
     setStatus("Fetching the latest EBOOT.PBP...");
     eb = await fetchReleaseEboot();
     if (!eb) onLog("No release EBOOT.PBP on this site: making the PAK only.");
   }
-  if (eb) {
-    setStatus("Fetching the XMB art...");
-    const [icon, background] = await Promise.all([fetchPng(XMB_ART.icon), fetchPng(XMB_ART.background)]);
-    art = { icon, background };
-  }
-  worker.postMessage({ cmd: "convert", dat: d, exe: e, eboot: eb, art, rate: +$("rate").value, music: $("music").checked });
+  worker.postMessage({ cmd: "convert", dat: d, exe: e, eboot: eb, art: { ...art }, rate: +$("rate").value,
+    music: $("music").checked, xmbMusic: $("xmbmusic").checked });
 });
 
 function finish(text, cls) {
