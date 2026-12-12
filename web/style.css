@@ -26,3 +26,9 @@ pre { max-height: 260px; overflow: auto; background: #0008; padding: 8px; font-s
 footer { color: var(--dim); font-size: 0.85rem; margin-top: 24px; }
 footer a { color: var(--dim); }
 .card a:not(.button) { color: var(--acc); }
+.art { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; margin: 8px 0; }
+.art figure { margin: 0; }
+.art canvas { display: block; background: #000; max-width: 100%; height: auto; }
+.art figcaption { color: var(--dim); font-size: 0.85rem; margin-top: 4px; }
+details summary { cursor: pointer; color: var(--dim); margin: 6px 0; }
+button.small { padding: 5px 12px; font-size: 0.9rem; font-weight: 500; }

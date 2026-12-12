@@ -1,7 +1,7 @@
 // Converter worker: runs tools/convert.py under Pyodide on the user's own files.
 // The files are mounted read-only (WORKERFS: read on demand, never copied whole into memory)
 // and never leave the browser. Messages in:  {cmd: "convert", dat: File, exe: File, eboot: File|null,
-//               art: {icon: Blob|null, background: Blob|null}, rate, music}
+//               art: {icon: Blob|null, background: Blob|null}, rate, music, xmbMusic}
 // Messages out: {type: "log", text} | {type: "stage", text} | {type: "done", pak: Blob, eboot: Blob|null, report, rc}
 //               | {type: "error", text}
 import { PYODIDE_URL } from "./config.js";
@@ -78,7 +78,8 @@ self.onmessage = async (ev) => {
       if (m.art && m.art.icon) args.push("--xmb-icon", "/eb/xmb_icon.png");
       if (m.art && m.art.background) args.push("--xmb-background", "/eb/xmb_background.png");
     }
-    if (m.eboot && !(await registerAt3(py, new URL("converter/atracdenc.mjs", self.location.href).href))) {
+    if (m.eboot && !m.xmbMusic) args.push("--no-xmb-music");
+    if (m.eboot && m.xmbMusic && !(await registerAt3(py, new URL("converter/atracdenc.mjs", self.location.href).href))) {
       post({ type: "log", text: "XMB music encoder not available: the EBOOT gets no music." });
     }
     post({ type: "stage", text: "Converting..." });

@@ -36,7 +36,8 @@ Everything comes from one page; you don't need the releases.
    seconds.
 
 The XMB icon is the Steam store banner and the background the FTL wiki's title art, both fetched by the page;
-if they can't be fetched, both come from your game's title screen. The hover music is 20 s of the game's
+if they can't be fetched, both come from your game's title screen. The page shows a preview of both, and
+under "Use your own pictures" you can pick others. The hover music is 20 s of the game's
 title theme. To use another EBOOT than the latest release, pick it on the page.
 
 ## Install with the offline converter (Python)
