@@ -11,6 +11,10 @@ on:
     paths: ["tools/**", "web/**", "tests/make_fake_dat.py", "src/third_party/stb_vorbis.c",
             "src/audio/ima_adpcm.h", "VERSION", ".github/workflows/pages.yml"]
   workflow_dispatch:
+  # Redeploy after each release, so the site serves the latest EBOOT.PBP.
+  workflow_run:
+    workflows: [release]
+    types: [completed]
 
 concurrency:
   group: pages
@@ -28,6 +32,7 @@ env:
 
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -59,6 +64,19 @@ jobs:
           node web/test_node.mjs site "$RUNNER_TEMP/pyo/node_modules/pyodide" "$t/ftl.dat" "$t/FTLGame.exe" "$t/web/FTLPSP.PAK"
           cmp "$t/native/FTLPSP.PAK" "$t/web/FTLPSP.PAK"
           echo "PAKs identical"
+      - name: Latest release EBOOT
+        # The page converts with it when the user picks none (no game data in it). No release: the
+        # page makes the PAK only.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName) &&
+             gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern EBOOT.PBP --dir site; then
+            printf '{"tag": "%s"}\n' "$tag" > site/eboot.json
+            echo "EBOOT.PBP from $tag"
+          else
+            echo "::warning::no release EBOOT.PBP"
+          fi
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site

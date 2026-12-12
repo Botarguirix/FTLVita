@@ -28,8 +28,8 @@ PSP data pack (`FTLPSP.PAK`), and the game checks at start-up that you have the 
 2. Make `FTLPSP.PAK` from your copy of FTL. Use either converter. Both also write a copy of the EBOOT with
    the XMB icon and background; the release EBOOT has none, since they are game art.
    - **In the browser:** open the [converter page](https://monk1mmmmm.github.io/ftl-psp/), pick your `ftl.dat`,
-     the game executable (`FTLGame.exe` on Windows, the `FTL` binary on Linux / macOS) and the release's
-     `EBOOT.PBP` (optional), then press Convert. Everything runs in the browser tab, and nothing is uploaded.
+     and the game executable (`FTLGame.exe` on Windows, the `FTL` binary on Linux / macOS), then press
+     Convert. The page takes the latest release's `EBOOT.PBP` by itself (you can pick another one). Everything runs in the browser tab, and nothing is uploaded.
      It takes a few minutes ([web/README.md](web/README.md)). Download `FTLPSP.zip`: it holds
      `PSP/GAME/FTLPSP/` with the EBOOT, the PAK and your game executable. The XMB icon is the Steam store
      banner and the background the FTL wiki's title art, both fetched by the page; if they can't be fetched,

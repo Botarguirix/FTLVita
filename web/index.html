@@ -24,10 +24,11 @@
       <input type="file" id="dat"></label>
     <label class="file"><span>Game executable (<code>FTLGame.exe</code>; <code>FTL</code> on Linux / macOS)</span>
       <input type="file" id="exe"></label>
-    <label class="file"><span>Optional: <code>EBOOT.PBP</code> from the
-      <a href="https://github.com/Monk1mmmmm/ftl-psp/releases/latest">latest release</a>, to get a copy with
-      the XMB icon and background (the Steam store banner and the FTL wiki title art, fetched by this page;
-      your game's title screen if they can't be fetched)</span>
+    <p class="hint">The game itself (<code>EBOOT.PBP</code>) comes from the
+    <a href="https://github.com/Monk1mmmmm/ftl-psp/releases/latest">latest release</a><span id="ebootver"></span>:
+    this page takes it and adds the XMB icon and background (the Steam store banner and the FTL wiki
+    title art, fetched by this page; your game's title screen if they can't be fetched).</p>
+    <label class="file"><span>Optional: another <code>EBOOT.PBP</code> to use instead</span>
       <input type="file" id="eboot" accept=".PBP,.pbp"></label>
   </section>
 
@@ -65,9 +66,7 @@
     <code>PSP/GAME/FTLPSP/</code> with the EBOOT, the PAK and your game executable).
     Or copy the files one by one into <code>ms0:/PSP/GAME/FTLPSP/</code>:</p>
     <ul>
-      <li><code>EBOOT.PBP</code> from this page if you picked one above (it has the XMB icon and
-      background), otherwise from the
-      <a href="https://github.com/Monk1mmmmm/ftl-psp/releases/latest">latest release</a>,</li>
+      <li><code>EBOOT.PBP</code> from this page (it has the XMB icon and background),</li>
       <li><code>FTLPSP.PAK</code> from this page,</li>
       <li>the same game executable you picked above, <strong>with the same file name</strong>.
       The PSP checks it at start-up, while the "Loading..." screen is shown.</li>

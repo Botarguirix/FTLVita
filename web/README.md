@@ -4,7 +4,8 @@ A static page that runs the asset converter (`tools/convert.py`) in the user's b
 [Pyodide](https://pyodide.org) (CPython, numpy and Pillow compiled to WebAssembly). The user picks their own
 `ftl.dat` and game executable. Both are mounted read-only in a Web Worker (WORKERFS reads them in pieces and
 copies nothing whole), converted, and the PAK is offered as a download, also as `FTLPSP.zip` (`zip.js`,
-stored) with `PSP/GAME/FTLPSP/` holding the EBOOT (when one was picked: a copy with the XMB icon and background,
+stored) with `PSP/GAME/FTLPSP/` holding the EBOOT (the one picked, else the latest release's, which the Pages
+deploy copies next to the page as `EBOOT.PBP` + `eboot.json` and redeploys after every release: a copy with the XMB icon and background,
 fetched from the Steam store and the FTL wiki by the page, else ftl.dat's title screen), the PAK and the picked
 game executable. **Nothing is uploaded and the site holds
 no game data.** It targets desktop browsers; phones lack the memory.
