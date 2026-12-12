@@ -21,7 +21,7 @@ DEPS = [SRC, os.path.join(HERE, "..", "src", "third_party", "stb_vorbis.c"),
         os.path.join(HERE, "..", "src", "audio", "ima_adpcm.h")]
 LIBNAME = "ftlaudio.dll" if sys.platform == "win32" else "libftlaudio.so"
 
-SOUND, MUSIC = 0, 1
+SOUND, MUSIC, STEREO_PCM = 0, 1, 2  # STEREO_PCM: the XMB music clip (pbp_art)
 BLOCK_FRAMES = 2049
 
 _lib = None

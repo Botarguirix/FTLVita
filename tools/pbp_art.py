@@ -10,8 +10,9 @@ Writes into <out>/ (gitignored: the art and music belong to their owners, never 
   PIC1.PNG   480x272, shown behind the XMB while the game is highlighted
   SND0.AT3   ATRAC3 clip the XMB plays while the game is highlighted. --ftl-dat takes the
              game's title music (audio/music/bp_MUS_TitleScreen.ogg); --music any file ffmpeg
-             reads. Needs ffmpeg and the open-source atracdenc encoder (--atracdenc, or found
-             on PATH / ~/src/atracdenc/build/src/atracdenc).
+             reads (needs ffmpeg). Needs the open-source atracdenc encoder (--atracdenc, or next to
+             this file as in the converter zip, on PATH, or ~/src/atracdenc/build/src/atracdenc;
+             tools/native/at3/build.sh builds it).
 CMake packs whichever files exist (re-run the PSP configure after adding one).
 """
 from __future__ import annotations
@@ -103,11 +104,93 @@ def art_from_dat(dat, icon: bytes | None = None, background: bytes | None = None
     return out
 
 
-def find_atracdenc(given: str | None) -> str:
-    for c in (given, shutil.which("atracdenc"), os.path.expanduser("~/src/atracdenc/build/src/atracdenc")):
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def _atracdenc_path(given: str | None = None) -> str | None:
+    """The encoder: --atracdenc, the prebuilt one next to this file (converter zip), PATH, ~/src build."""
+    for c in (given, os.path.join(HERE, "atracdenc.exe" if os.name == "nt" else "atracdenc"),
+              shutil.which("atracdenc"), os.path.expanduser("~/src/atracdenc/build/src/atracdenc")):
         if c and os.path.isfile(c) and os.access(c, os.X_OK):
             return c
-    raise SystemExit("atracdenc not found (build https://github.com/dcherednik/atracdenc, or pass --atracdenc)")
+    return None
+
+
+def find_atracdenc(given: str | None) -> str:
+    c = _atracdenc_path(given)
+    if not c:
+        raise SystemExit("atracdenc not found (build https://github.com/dcherednik/atracdenc, or pass --atracdenc)")
+    return c
+
+
+def _browser_encoder():
+    """In the browser converter the page registers the encoder (atracdenc built with Emscripten) as
+    the JS module ftl_at3 with encode(wav bytes) -> RIFF bytes."""
+    try:
+        import ftl_at3  # type: ignore  # noqa: PLC0415
+    except ImportError:
+        return None
+    return ftl_at3
+
+
+def have_encoder(given: str | None = None) -> bool:
+    return _browser_encoder() is not None or _atracdenc_path(given) is not None
+
+
+def encode_at3(wav: bytes, given: str | None = None) -> bytes:
+    """16-bit stereo 44.1 kHz WAV -> ATRAC3 LP2 in a RIFF container (atracdenc's output)."""
+    enc = _browser_encoder()
+    if enc is not None:
+        return bytes(enc.encode(wav).to_py())
+    exe = find_atracdenc(given)
+    with tempfile.TemporaryDirectory() as tmp:
+        src, dst = os.path.join(tmp, "clip.wav"), os.path.join(tmp, "clip.at3")
+        with open(src, "wb") as f:
+            f.write(wav)
+        subprocess.run([exe, "-e", "atrac3", "--container", "riff", "-i", src, "-o", dst], check=True,
+                       stdout=subprocess.DEVNULL)
+        with open(dst, "rb") as f:
+            return f.read()
+
+
+def clip_wav(audio_bytes: bytes, is_wav: bool = False, start: float = 0.0,
+             seconds: float = MUSIC_SECONDS) -> bytes:
+    """Ogg / WAV -> the hover clip as 16-bit stereo 44.1 kHz WAV: `seconds` from `start`, 0.3 s fade-in,
+    FADE_SECONDS fade-out. Decoded and resampled by the converter's audio helper (no ffmpeg)."""
+    import array
+
+    import audio
+    payload = audio.convert(audio_bytes, is_wav, 44100, audio.STEREO_PCM)
+    frames = struct.unpack_from("<I", payload, 12)[0]
+    pcm = array.array("h")
+    pcm.frombytes(payload[32:32 + frames * 4])
+    if sys.byteorder == "big":
+        pcm.byteswap()
+    a = min(frames, int(start * 44100))
+    b = min(frames, a + int(seconds * 44100))
+    pcm = pcm[a * 2:b * 2]
+    n = b - a
+    fin, fout = min(n, int(0.3 * 44100)), min(n, int(FADE_SECONDS * 44100))
+    for i in range(fin):
+        g = i / fin
+        pcm[2 * i] = int(pcm[2 * i] * g)
+        pcm[2 * i + 1] = int(pcm[2 * i + 1] * g)
+    for k in range(fout):
+        i = n - fout + k
+        g = (fout - k) / fout
+        pcm[2 * i] = int(pcm[2 * i] * g)
+        pcm[2 * i + 1] = int(pcm[2 * i + 1] * g)
+    if sys.byteorder == "big":
+        pcm.byteswap()
+    data = pcm.tobytes()
+    fmt = struct.pack("<HHIIHH", 1, 2, 44100, 44100 * 4, 4, 16)
+    return (b"RIFF" + struct.pack("<I", 4 + 8 + len(fmt) + 8 + len(data)) + b"WAVE" +
+            b"fmt " + struct.pack("<I", len(fmt)) + fmt + b"data" + struct.pack("<I", len(data)) + data)
+
+
+def snd0_from_dat(dat, given: str | None = None) -> bytes:
+    """SND0.AT3 from the title theme of the user's ftl.dat (converter: offline and in the browser)."""
+    return finish_snd0(encode_at3(clip_wav(dat.read(TITLE_TRACK)), given))
 
 
 def _riff_chunks(b: bytes) -> dict[bytes, tuple[int, int]]:
@@ -196,13 +279,11 @@ def main(argv: list[str]) -> int:
         if a.music:
             make_snd0(a.music, out, enc, a.music_start, a.music_seconds)
         else:
-            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            sys.path.insert(0, HERE)
             from ftldat import FtlDat
-            with tempfile.TemporaryDirectory() as tmp:
-                src = os.path.join(tmp, "title.ogg")
-                with open(src, "wb") as f:
-                    f.write(FtlDat(a.ftl_dat).read(TITLE_TRACK))
-                make_snd0(src, out, enc, a.music_start, a.music_seconds)
+            clip = clip_wav(FtlDat(a.ftl_dat).read(TITLE_TRACK), False, a.music_start, a.music_seconds)
+            with open(out, "wb") as f:
+                f.write(finish_snd0(encode_at3(clip, enc)))
         size = os.path.getsize(out)
         print(f"wrote {out} ({size // 1024} KB)")
         if size > MAX_KB * 1024:

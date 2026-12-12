@@ -5,6 +5,7 @@
 // Messages out: {type: "log", text} | {type: "stage", text} | {type: "done", pak: Blob, eboot: Blob|null, report, rc}
 //               | {type: "error", text}
 import { PYODIDE_URL } from "./config.js";
+import { registerAt3 } from "./at3.js";
 
 const post = (m, t) => self.postMessage(m, t || []);
 let py = null;
@@ -76,6 +77,9 @@ self.onmessage = async (ev) => {
       args.push("--eboot", "/eb/" + m.eboot.name);
       if (m.art && m.art.icon) args.push("--xmb-icon", "/eb/xmb_icon.png");
       if (m.art && m.art.background) args.push("--xmb-background", "/eb/xmb_background.png");
+    }
+    if (m.eboot && !(await registerAt3(py, new URL("converter/atracdenc.mjs", self.location.href).href))) {
+      post({ type: "log", text: "XMB music encoder not available: the EBOOT gets no music." });
     }
     post({ type: "stage", text: "Converting..." });
     py.globals.set("_args", py.toPy(args));

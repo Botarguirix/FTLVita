@@ -6,7 +6,8 @@ A static page that runs the asset converter (`tools/convert.py`) in the user's b
 copies nothing whole), converted, and the PAK is offered as a download, also as `FTLPSP.zip` (`zip.js`,
 stored) with `PSP/GAME/FTLPSP/` holding the EBOOT (the one picked, else the latest release's, which the Pages
 deploy copies next to the page as `EBOOT.PBP` + `eboot.json` and redeploys after every release: a copy with the XMB icon and background,
-fetched from the Steam store and the FTL wiki by the page, else ftl.dat's title screen), the PAK and the picked
+fetched from the Steam store and the FTL wiki by the page, else ftl.dat's title screen, and the XMB hover music
+from ftl.dat's title theme), the PAK and the picked
 game executable. **Nothing is uploaded and the site holds
 no game data.** It targets desktop browsers; phones lack the memory.
 
@@ -18,7 +19,8 @@ Live at https://monk1mmmmm.github.io/ftl-psp/ once Pages is enabled (Settings, P
 |---|---|
 | `index.html`, `app.js`, `style.css` | page: file pickers, options, progress (parses the converter's `images i/N` / `audio i/N` lines), download |
 | `worker.js` | module worker: loads Pyodide + numpy + Pillow, fetches `converter/`, mounts the files, runs `convert.main()`, returns the PAK as a Blob |
-| `build_site.py` | assembles the site: page files, `config.js` (Pyodide URL), `converter/` = `tools/*.py` + `libftlaudio.so` + `manifest.json` |
+| `build_site.py` | assembles the site: page files, `config.js` (Pyodide URL), `converter/` = `tools/*.py` + `libftlaudio.so` + `atracdenc.mjs/.wasm` + `manifest.json` |
+| `at3.js` | loads the ATRAC3 encoder (atracdenc, LGPL-2.1, built with Emscripten by `tools/native/at3/build.sh wasm`) and registers it as the Python module `ftl_at3`, which `tools/pbp_art.py` uses for the XMB music |
 | `test_node.mjs` | runs the site's `converter/` under Pyodide in Node (tests, CI) |
 
 The Python is **the same `tools/` code as the desktop converter**. The differences:
@@ -29,6 +31,9 @@ The Python is **the same `tools/` code as the desktop converter**. The differenc
   `libftlaudio.so` next to it takes precedence. The side module needs the **same Emscripten version Pyodide was built
   with**. `build_site.py` checks it (`PYODIDE_VERSION` / `EMSCRIPTEN_VERSION`; Pyodide's `pyodide-lock.json`
   `info.platform` names it).
+- The XMB music encoder runs as a program on desktop (`tools/atracdenc[.exe]`, PATH) and as a separate
+  Emscripten ES module in the page (`at3.js`, a fresh instance per conversion). Its output differs from the
+  native one in a few bytes (float math), so CI checks only that the browser EBOOT gets a SND0, not bytes.
 
 The browser and desktop converters produce **byte-identical PAKs**. CI checks this on synthetic data before
 every deploy (`.github/workflows/pages.yml`). It pins the native numpy and Pillow to the versions in that

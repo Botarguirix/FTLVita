@@ -27,7 +27,8 @@
     <p class="hint">The game itself (<code>EBOOT.PBP</code>) comes from the
     <a href="https://github.com/Monk1mmmmm/ftl-psp/releases/latest">latest release</a><span id="ebootver"></span>:
     this page takes it and adds the XMB icon and background (the Steam store banner and the FTL wiki
-    title art, fetched by this page; your game's title screen if they can't be fetched).</p>
+    title art, fetched by this page; your game's title screen if they can't be fetched) and the
+    XMB hover music (20 s of your game's title theme).</p>
     <label class="file"><span>Optional: another <code>EBOOT.PBP</code> to use instead</span>
       <input type="file" id="eboot" accept=".PBP,.pbp"></label>
   </section>
@@ -73,7 +74,9 @@
     </ul>
   </section>
   <footer>Unofficial fan project, not affiliated with Subset Games.
-  The converter runs on <a href="https://pyodide.org">Pyodide</a>.</footer>
+  The converter runs on <a href="https://pyodide.org">Pyodide</a>; the XMB music is encoded with
+  <a href="https://github.com/dcherednik/atracdenc">atracdenc</a>
+  (<a href="converter/atracdenc-LICENSE.txt">LGPL-2.1</a>).</footer>
 </main>
 <script type="module" src="app.js"></script>
 </body>

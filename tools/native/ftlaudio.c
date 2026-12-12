@@ -104,7 +104,8 @@ static int16_t* resample(const int16_t* in, int frames, int ch, int inRate, int 
     return out;
 }
 
-/* Converts one file. mode 0: sound effect (mono PCM16), mode 1: music (stereo IMA ADPCM).
+/* Converts one file. mode 0: sound effect (mono PCM16), mode 1: music (stereo IMA ADPCM),
+ * mode 2: stereo PCM16 (the XMB hover music clip, tools/pbp_art.py).
  * Returns the payload size (>0) and sets *out (free with fa_free), or <0 on error. */
 FA_API int fa_convert(const uint8_t* in, int len, int isWav, int outRate, int mode, uint8_t** out) {
     int16_t* pcm = NULL;
@@ -137,8 +138,8 @@ FA_API int fa_convert(const uint8_t* in, int len, int isWav, int outRate, int mo
         frames = nf;
         rate = outRate;
     }
-    if (mode == 0) {
-        size = 32 + (size_t)frames * 2;
+    if (mode != 1) {
+        size = 32 + (size_t)frames * outCh * 2;
     } else {
         const int blocks = (frames + FA_BLOCK_FRAMES - 1) / FA_BLOCK_FRAMES;
         size = 32 + (size_t)blocks * outCh * imaChannelBytes(FA_BLOCK_FRAMES);
@@ -150,13 +151,13 @@ FA_API int fa_convert(const uint8_t* in, int len, int isWav, int outRate, int mo
     }
     memcpy(buf, "FSND", 4);
     buf[4] = 1; /* version */
-    buf[6] = (uint8_t)mode; /* codec: 0 PCM16, 1 IMA ADPCM */
+    buf[6] = (uint8_t)(mode == 1); /* codec: 0 PCM16, 1 IMA ADPCM */
     buf[7] = (uint8_t)outCh;
     wr32(buf + 8, (uint32_t)rate);
     wr32(buf + 12, (uint32_t)frames);
     wr32(buf + 24, 32);
-    if (mode == 0) {
-        for (i = 0; i < frames; ++i) {
+    if (mode != 1) {
+        for (i = 0; i < frames * outCh; ++i) {
             buf[32 + i * 2] = (uint8_t)pcm[i];
             buf[33 + i * 2] = (uint8_t)((uint16_t)pcm[i] >> 8);
         }
