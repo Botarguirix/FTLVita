@@ -25,11 +25,15 @@ PSP data pack (`FTLPSP.PAK`), and the game checks at start-up that you have the 
 
 1. Download `FTLPSP-vX.Y.Z-psp.zip` from the latest [release](../../releases/latest). It contains the game
    (`PSP/GAME/FTLPSP/EBOOT.PBP`).
-2. Make `FTLPSP.PAK` from your copy of FTL. Use either converter:
-   - **In the browser:** open the [converter page](https://monk1mmmmm.github.io/ftl-psp/), pick your `ftl.dat`
-     and the game executable (`FTLGame.exe` on Windows, the `FTL` binary on Linux / macOS), press Convert and download the PAK. Everything runs in the browser tab, and nothing
-     is uploaded. It takes a few minutes ([web/README.md](web/README.md)). Also pick the release's `EBOOT.PBP`
-     to download a copy with the XMB icon and background made from your game's title screen.
+2. Make `FTLPSP.PAK` from your copy of FTL. Use either converter. Both also write a copy of the EBOOT with
+   the XMB icon and background; the release EBOOT has none, since they are game art.
+   - **In the browser:** open the [converter page](https://monk1mmmmm.github.io/ftl-psp/), pick your `ftl.dat`,
+     the game executable (`FTLGame.exe` on Windows, the `FTL` binary on Linux / macOS) and the release's
+     `EBOOT.PBP` (optional), then press Convert. Everything runs in the browser tab, and nothing is uploaded.
+     It takes a few minutes ([web/README.md](web/README.md)). Download `FTLPSP.zip`: it holds
+     `PSP/GAME/FTLPSP/` with the EBOOT, the PAK and your game executable. The XMB icon is the Steam store
+     banner and the background the FTL wiki's title art, both fetched by the page; if they can't be fetched,
+     both come from your game's title screen.
    - **Offline (Python):** unzip `FTLPSP-vX.Y.Z-converter.zip` from the release and run it:
      - **Windows:** double-click `convert.bat`. It uses the default Steam install. For another location,
        run `convert.bat "D:\Games\FTL\ftl.dat"`.
@@ -38,8 +42,10 @@ PSP data pack (`FTLPSP.PAK`), and the game checks at start-up that you have the 
      On first run the converter installs Pillow and numpy into a local `.venv`. It takes about 15–30 s and
      writes `output/FTLPSP.PAK` (~160 MB), a copy of the game executable, and `output/EBOOT.PBP`.
      If the converter can't find the executable next to `ftl.dat` (for example on macOS, where it is
-     `FTL.app/Contents/MacOS/FTL`), add `--game-exe /path/to/it`.
-3. Copy everything to the memory stick:
+     `FTL.app/Contents/MacOS/FTL`), add `--game-exe /path/to/it`. The icon and background come from the
+     title screen; `--xmb-icon IMAGE` / `--xmb-background IMAGE` use other pictures, and `--xmb-music` adds
+     the XMB hover music (needs ffmpeg and atracdenc).
+3. Copy everything to the memory stick (from the browser: unzip `FTLPSP.zip` to the memory stick root):
 
    ```
    ms0:/PSP/GAME/FTLPSP/EBOOT.PBP     (from the converter: with the XMB icon and background; the psp zip's has none)

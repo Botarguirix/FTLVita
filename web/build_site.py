@@ -28,7 +28,7 @@ PYODIDE_CDN = f"https://cdn.jsdelivr.net/pyodide/v{PYODIDE_VERSION}/full/"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB = os.path.join(ROOT, "web")
 TOOLS = ["convert.py", "audio.py", "font.py", "ftldat.py", "img.py", "menu_art.py", "owner.py", "pak.py", "pbp.py", "pbp_art.py"]
-PAGE = ["index.html", "app.js", "worker.js", "style.css"]
+PAGE = ["index.html", "app.js", "worker.js", "zip.js", "style.css"]
 
 
 def build_audio_lib(out: str) -> None:
