@@ -5,7 +5,7 @@ Newest first. Each item: commit, what to check. Copy `build/psp/EBOOT.PBP` (and 
 ## Lockdown art, target icons, Zoltan death blast, Mantis escapes — copy EBOOT.PBP + reconvert the PAK (untested on hardware, made without game data)
 
 - Crystal lockdown (L + Select with a Crystal, or a lockdown bomb): crystal shards from the game's art
-  line the sealed room's top and bottom walls, grow in, and shrink away at the end. Check the
+  encase the sealed room along all four walls, grow in, and shrink away at the end. Check the
   `lockdownart:` log line names the crystal lockdown art (not a weapon); if it says `(none: drawn rim)`
   or picks the wrong file, send the line.
 - Weapon targets: the game's numbered reticles (`targetart: ... numbered=4`), no black box, sharp

@@ -279,8 +279,8 @@ void ShipView::pickLockdownArt(const core::Pak& pak) {
               lockSheet_ ? " sheet " : "", lockSheet_ ? lockSheet_->path.c_str() : "");
 }
 
-// Shards along the room's top and bottom walls (bottom row mirrored to point inward), every ~12 ship
-// px with a fixed per-room jitter; an anim grows over its length once, then holds its last frame,
+// Shards encase the room: along all four walls, pointing inward, every ~12 ship px with a fixed
+// per-room jitter; an anim grows over its length once, then holds its last frame,
 // and runs back the last 0.5 s before the lockdown ends. Look UNVERIFIED (observed in the original:
 // crystal clusters line the sealed room's walls).
 void ShipView::drawLockdown(const View& v, const Ship& ship) const {
@@ -319,17 +319,34 @@ void ShipView::drawLockdown(const View& v, const Ship& ship) const {
             if (n < 96) sp[n++] = plat::Sprite{v.sx(rx), v.sy(ry), rw * v.scale, rh * v.scale, u0, v0, u1, v1, 0xFFFFFFFF};
             continue;
         }
-        const float stride = 12.0f;
-        uint32_t h = uint32_t(r.id) * 2654435761u + 12345u;
-        for (float x = 0; x + fw * 0.5f <= rw && n < 94; x += stride) {
-            h = h * 1103515245u + 12345u;
-            const float jx = fminf(rw - fw, x + float((h >> 16) % 6u));
-            const float sx = v.sx(rx + fmaxf(0.0f, jx)), w = fw * v.scale, hh = fh * v.scale;
+        // All four walls, art pointing into the room: as stored on the top wall, upside down on the
+        // bottom, a quarter turn on the left / right walls (dst rect = final screen rect).
+        const float stride = 12.0f, w = fw * v.scale, hh = fh * v.scale;
+        uint32_t hs = uint32_t(r.id) * 2654435761u + 12345u;
+        auto jit = [&hs] {
+            hs = hs * 1103515245u + 12345u;
+            return float((hs >> 16) % 6u);
+        };
+        for (float x = 0; x + fw * 0.5f <= rw && n < 92; x += stride) {
+            const float sx = v.sx(rx + fmaxf(0.0f, fminf(rw - fw, x + jit())));
             sp[n++] = plat::Sprite{sx, v.sy(ry), w, hh, u0, v0, u1, v1, 0xFFFFFFFF};  // top
             plat::Sprite b{sx, v.sy(ry + rh) - hh, w, hh, u0, v0, u1, v1, 0xFFFFFFFF};
-            b.rot = 2;  // half turn + mirror = upside down (bottom row points into the room)
+            b.rot = 2;  // half turn + mirror = upside down
             b.flipX = true;
             sp[n++] = b;
+        }
+        for (float y = fh * 0.5f; y + fw <= rh - fh * 0.5f && n < 92; y += stride) {
+            const float sy = v.sy(ry + fmaxf(0.0f, fminf(rh - fw, y + jit())));
+            plat::Sprite l{v.sx(rx), sy, hh, w, u0, v0, u1, v1, 0xFFFFFFFF};
+            l.rot = 3;  // top-wall art turned so its base sits on the left wall
+            sp[n++] = l;
+            plat::Sprite rr{v.sx(rx + rw) - hh, sy, hh, w, u0, v0, u1, v1, 0xFFFFFFFF};
+            rr.rot = 1;
+            sp[n++] = rr;
+        }
+        if (n >= 64) {  // big rooms: draw this batch before the next room
+            plat::drawSprites(t->handle, sp, n, true);
+            n = 0;
         }
     }
     if (n) plat::drawSprites(t->handle, sp, n, true);
