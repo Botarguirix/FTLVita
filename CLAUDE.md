@@ -96,7 +96,8 @@ docs/              outline, mechanics notes, format notes (formats/ftl-dat.md, f
 - Releases: every push to `main` (except docs-only) runs `.github/workflows/release.yml`: desktop tests, PSP
   EBOOT (pspdev container), converter zip (`.github/release/package_converter.sh`, prebuilt audio helper for
   Linux + Windows via mingw), then GitHub release `v<VERSION>.<n>` (n = last tag + 1). Assets: psp zip, converter
-  zip, EBOOT.PBP. Never a PAK. `web/**` changes don't trigger a release (only the Pages deploy). README screenshots: `docs/screenshots/` (made with the desktop build).
+  zip, EBOOT.PBP. Never a PAK. `web/**` changes don't trigger a release (only the Pages deploy).
+  `.github/workflows/cleanup-branches.yml` (run by hand from the Actions tab) deletes `claude/*` branches fully merged into `main`. README screenshots: `docs/screenshots/` (made with the desktop build).
 - XMB icon / background / hover music (optional, user's own files, never committed):
   `./bin/python -I tools/pbp_art.py --icon <logo> --background <art> --ftl-dat "<ftl.dat>"` writes
   `local/ICON0.PNG` (144x80), `local/PIC1.PNG` (480x272) and `local/SND0.AT3` (20 s of the title

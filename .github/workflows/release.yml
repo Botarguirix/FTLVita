@@ -6,7 +6,7 @@ name: release
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md", "docs/**", "web/**", ".github/workflows/pages.yml"]
+    paths-ignore: ["**.md", "docs/**", "web/**", ".github/workflows/pages.yml", ".github/workflows/cleanup-branches.yml"]
   workflow_dispatch:
 
 concurrency:
