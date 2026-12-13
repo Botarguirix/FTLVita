@@ -15,6 +15,7 @@ dlcBlueprints.xml: damage 3, breach 10 = 100 %, art `pds`; texts `warning_pds_lo
 | Flight | 1 s from the screen edge, for real and fake alike (so they look alike); shields do not stop fakes visually either | UNVERIFIED |
 | Target | event `<environment type="PDS" target=…>`: `player` hostile, `enemy` friendly (only the enemy ship; green icon + `ALLIES!`, no warning), `all` picks player or enemy at each lock-on (the "confused" hacking-drone events) | game data |
 | Hazard-only (no enemy) | always aims at you | |
+| Leaving the beacon | the battery stays behind: a jump (or flee) mid lock-on drops the warning and any shot or fake in flight | observed behaviour |
 
 Friendly batteries in the data (`target="enemy"`): dlcEvents.xml (`REBEL_PDS` choices, line ~209 / ~248),
 dlcEventsOverwrite.xml (`OVERRIDE_FEDERATION_BASE_ASSIST_3/4`), dlcEvents_anaerobic.xml (`LANIUS_NOBOARDERS_PDS`).
