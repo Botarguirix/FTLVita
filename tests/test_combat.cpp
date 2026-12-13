@@ -1507,6 +1507,23 @@ void testCombat() {
                 CCHECK(a.superShield() == 5);
             }
         }
+        {  // the lock-on warning ends with the beacon: stop() (jump / flee / leaving the hazard) clears it
+            game::Ship a;
+            soloShip(a);
+            game::Battle bt;
+            bt.startHazard(&a, 2, "PDS", "player");
+            for (int i = 0; i < 60 * 21 && !bt.asbLocked(); ++i) {
+                bt.tickHazard(1.0f / 60);
+                bt.events().clear();
+            }
+            CCHECK(bt.asbLocked());
+            bt.stop();
+            CCHECK(!bt.asbLocked());
+            CCHECK(bt.environment().empty());
+            CCHECK(bt.fakeShots().empty());
+            bt.startHazard(&a, 3, "asteroid", "");  // next beacon has another hazard: still no ASB warning
+            CCHECK(!bt.asbLocked());
+        }
         {  // friendly battery (target "enemy") with a real enemy: the shot goes to the enemy ship, never the player
             data::ShipBlueprint bp2;
             data::ShipLayout L2;
