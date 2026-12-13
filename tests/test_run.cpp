@@ -172,14 +172,25 @@ void testRun() {
         run.waitTurn();
         if (run.phase() == game::Run::Phase::Map) RCHECK(run.flagship() == next);
         // Keep waiting: it reaches the base and destroys it (unless it runs into us first).
+        // The countdown shows 3 on the turn it arrives and the base falls 3 turns later
+        // ("spends three consecutive turns there", text "boss_jumps").
         bool boss = false;
-        for (int k = 0; k < 40 && run.phase() == game::Run::Phase::Map; ++k) {
+        int arrived = -1, k = 0;
+        for (; k < 40 && run.phase() == game::Run::Phase::Map; ++k) {
             run.waitTurn();
             while (run.phase() == game::Run::Phase::Event && run.overtaken(run.current())) run.choose(0);  // rebel fight
             boss |= run.bossFight();
             if (run.phase() == game::Run::Phase::Combat) break;
+            if (run.phase() != game::Run::Phase::Map) continue;
+            if (run.flagship() == base) {
+                if (arrived < 0) arrived = k;
+                RCHECK(run.baseTurnsLeft() == 3 - (k - arrived));
+            } else {
+                RCHECK(run.baseTurnsLeft() == -1);
+            }
         }
-        if (!boss && run.phase() == game::Run::Phase::GameOver) RCHECK(!run.won() && run.baseTurns() >= 3);
+        if (!boss && run.phase() == game::Run::Phase::GameOver)
+            RCHECK(!run.won() && run.baseTurns() >= 3 && arrived >= 0 && k - 1 - arrived == 3);
         else RCHECK(run.eventText() == "The flagship!");  // it came to us (no boss blueprint here)
     }
     {  // flagship stages: artillery charge, AI takeover, escape after stages 1-2, victory after 3

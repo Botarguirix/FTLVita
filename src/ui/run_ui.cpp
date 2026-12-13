@@ -851,11 +851,12 @@ void RunUi::drawMap(const game::Run& run, gfx::QuadBatch& qb, const game::Ship& 
     // Last Stand status (the original's "Jumps until the flagship is in range" box, right of the tab) and
     // the red warning when the flagship jumps at the end of the next turn.
     if (run.finalSector() && run.flagship() >= 0) {
-        const bool attack = run.baseTurns() > 0;
+        const int left = run.baseTurnsLeft();
+        const bool attack = left >= 0;
         char st[64], nm[8];
-        if (attack) snprintf(st, sizeof st, "Flagship attacking the base");
+        if (attack) snprintf(st, sizeof st, "%s", run.uiText("boss_jumps", "Turns until the base is destroyed").c_str());
         else snprintf(st, sizeof st, "Jumps until the flagship is in range");
-        snprintf(nm, sizeof nm, "%d", attack ? run.baseTurns() : run.turnsUntilBase());
+        snprintf(nm, sizeof nm, "%d", attack ? left : run.turnsUntilBase());
         const int tw = small->measure(st), px = 136, pw = tw + 14, nw = 22;
         const uint32_t ec = attack ? rgba(255, 110, 95) : edge;
         frame(qb, px, 1, pw, 15, rgba(84, 62, 60, 235), ec);

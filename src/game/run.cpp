@@ -729,6 +729,12 @@ int Run::turnsUntilBase() const {
     return hops < 0 ? -1 : flagTimer_ + (hops - 1) * kFlagshipEvery;  // first jump after the timer, then every 2nd turn
 }
 
+int Run::baseTurnsLeft() const {
+    const int base = baseBeacon();
+    if (flagship_ < 0 || base < 0 || flagship_ != base) return -1;
+    return kBaseTurnsLost - baseTurns_;
+}
+
 bool Run::repairBeacon(int i) const {
     if (i < 0 || i >= int(beacons_.size()) || !ev_) return false;
     const Beacon& b = beacons_[size_t(i)];
@@ -757,6 +763,7 @@ void Run::finalTurn() {
     warnBeacons();
     if (flagship_ < 0 || bossPhase_ > 3) return;
     const int base = baseBeacon();
+    const bool wasAtBase = flagship_ == base;
     if (--flagTimer_ <= 0) {
         flagship_ = flagNext_ >= 0 ? flagNext_ : flagship_;
         flagTimer_ = kFlagshipEvery;
@@ -767,9 +774,19 @@ void Run::finalTurn() {
         baseTurns_ = 0;
         return;
     }
-    if (++baseTurns_ < kBaseTurnsLost) {
+    // The base falls after the flagship *spends* 3 turns there ("boss_jumps": "Turns until the base is
+    // destroyed"): the turn it arrives on doesn't count, so the countdown starts at 3.
+    if (!wasAtBase) {
+        baseTurns_ = 0;
         char m[96];
-        snprintf(m, sizeof m, "The flagship is attacking the Federation base! (%d/%d)", baseTurns_, kBaseTurnsLost);
+        snprintf(m, sizeof m, "The flagship has reached the Federation base! %d turns until it falls.", kBaseTurnsLost);
+        toast = m;
+        return;
+    }
+    if (++baseTurns_ < kBaseTurnsLost) {
+        const int left = kBaseTurnsLost - baseTurns_;
+        char m[96];
+        snprintf(m, sizeof m, "The flagship is attacking the Federation base! %d turn%s left.", left, left == 1 ? "" : "s");
         toast = m;
         return;
     }
