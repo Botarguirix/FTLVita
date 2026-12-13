@@ -67,6 +67,11 @@ title theme. To use another EBOOT than the latest release, pick it on the page.
 
 Controls are listed in [docs/controls.md](docs/controls.md).
 
+The game runs the PSP at its top speed, 333 MHz (if your firmware or a plugin has not already set it
+higher). That costs some battery life. To keep the firmware's clock instead, create a text file `env.txt` next
+to the EBOOT with the line `clock=keep`, or `clock=222` (also 266, 300, 333) for a fixed speed. See
+[docs/performance.md](docs/performance.md). (Not yet tested on real hardware.)
+
 ## Releases
 
 Every push to `main` that passes the tests is published automatically by

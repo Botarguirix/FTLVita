@@ -51,7 +51,10 @@ docs/              outline, mechanics notes, format notes (formats/ftl-dat.md, f
 - Desktop: `cmake -S . -B build/desktop -G Ninja && cmake --build build/desktop && ctest --test-dir build/desktop --output-on-failure`
   (ASan+UBSan on by default; `-DFTLPSP_ASAN=OFF` to disable)
 - PSP: `cmake -S . -B build/psp -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PSPDEV/psp/share/pspdev.cmake && cmake --build build/psp`
-  → `build/psp/EBOOT.PBP`
+  → `build/psp/EBOOT.PBP`. `-DFTLPSP_FPU_TRAPS=ON|OFF`: FPU traps (default ON, OFF for `-DCMAKE_BUILD_TYPE=Release`
+  as in CI; cached, so set it explicitly when switching build types). CPU clock: raised to 333/166 MHz at start
+  unless already higher; `env.txt` `clock=keep|222|266|300|333` overrides. Frame time: `frame:` log lines every
+  600 frames. Details + measurements: `docs/performance.md`.
 - Desktop run: `build/desktop/ftlpsp_desktop` (reads `out/FTLPSP.PAK`; env `FTLPSP_DATA=dir/` overrides)
   keys: arrows, Z=X, X=O, A=□, S=△, Q=L, W=R, Enter=Start, Backspace=Select, IJKL=nub
   automation env: `FTLPSP_FRAMES=N FTLPSP_SCREENSHOT=x.bmp FTLPSP_PRESS="frame:mask,..."` (mask = plat::Button bits)

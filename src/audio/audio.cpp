@@ -43,7 +43,6 @@ struct Pcm {
     int16_t* data = nullptr;
     int frames = 0, channels = 1, rate = plat::kAudioRate;
     uint32_t bytes() const { return uint32_t(frames) * uint32_t(channels) * 2u; }
-    float seconds() const { return rate > 0 ? float(frames) / float(rate) : 0.0f; }
 };
 
 namespace {
@@ -532,7 +531,7 @@ void Audio::evict() {
         auto victim = cache_.end();
         for (auto it = cache_.begin(); it != cache_.end(); ++it) {
             const Cached& c = it->second;
-            if (now_ - c.lastUse < double(c.pcm->seconds()) + 1.0) continue;  // may be in a voice
+            if (mayBeInVoice(clock_, c.lastUse, framesToNs(uint32_t(c.pcm->frames), uint32_t(c.pcm->rate)))) continue;
             if (victim == cache_.end() || c.lastUse < victim->second.lastUse) victim = it;
         }
         if (victim == cache_.end()) return;
@@ -559,7 +558,7 @@ void Audio::sustain(const std::string& name, bool on, float pan) {
             request(it->second.file);
             return;
         }
-        c->second.lastUse = now_;  // keeps it out of eviction while a voice may read it
+        c->second.lastUse = clock_.now;  // keeps it out of eviction while a voice may read it
         if (!active) {
             start(c->second.pcm, it->second.volume, pan, true);
             active = true;
@@ -570,7 +569,7 @@ void Audio::sustain(const std::string& name, bool on, float pan) {
             s.kind = Cmd::Stop;
             s.pcm = c->second.pcm;
             mixer_->cmds.push(s);
-            c->second.lastUse = now_;
+            c->second.lastUse = clock_.now;
         }
         active = false;
     }
@@ -596,13 +595,13 @@ void Audio::play(const std::string& name, float pan) {
     if (it == sounds_.end()) return;
     auto c = cache_.find(it->second.file);
     if (c != cache_.end()) {
-        c->second.lastUse = now_;
+        c->second.lastUse = clock_.now;
         start(c->second.pcm, it->second.volume, pan);
         return;
     }
     // Not in RAM yet: ask the loader and play it if it arrives within a moment.
     request(it->second.file);
-    if (late_.size() < 8) late_.push_back(Late{it->second.file, it->second.volume, pan, now_});
+    if (late_.size() < 8) late_.push_back(Late{it->second.file, it->second.volume, pan, clock_.now});
 }
 
 void Audio::playOne(const std::vector<std::string>& names, float pan) {
@@ -645,18 +644,18 @@ void Audio::closeStream(Stream* s) {
 }
 
 void Audio::tick(float dt) {
-    now_ += double(dt);
+    clock_.advance(dt);
     if (!mixer_ || !loader_) return;
     LoadDone d;
     while (loader_->done.pop(d)) {
         if (d.kind == LoadReq::Sound) {
             pending_.erase(d.file);
             if (!d.pcm) continue;
-            cache_[d.file] = Cached{d.pcm, now_};
+            cache_[d.file] = Cached{d.pcm, clock_.now};
             cacheBytes_ += d.pcm->bytes();
             for (size_t i = 0; i < late_.size(); ++i)
                 if (late_[i].file == d.file) {
-                    if (now_ - late_[i].at < 0.35) start(d.pcm, late_[i].volume, late_[i].pan);
+                    if (lateStillStarts(clock_, late_[i].at)) start(d.pcm, late_[i].volume, late_[i].pan);
                     late_.erase(late_.begin() + long(i));
                     --i;
                 }
@@ -674,7 +673,7 @@ void Audio::tick(float dt) {
         }
     }
     for (size_t i = 0; i < late_.size(); ++i)
-        if (now_ - late_[i].at > 2.0) {  // loader failed / very late: forget it
+        if (lateExpired(clock_, late_[i].at)) {  // loader failed / very late: forget it
             late_.erase(late_.begin() + long(i));
             --i;
         }
@@ -684,9 +683,8 @@ void Audio::tick(float dt) {
     Stream* r;
     while (mixer_->retired.pop(r)) closeStream(r);
     evict();
-    logT_ += dt;
-    if (logT_ >= 10.0f) {
-        logT_ = 0;
+    if (clock_.since(lastLog_) >= 10000000000ull) {
+        lastLog_ = clock_.now;
         plat::log("audio: mix %.1f%% cpu, %d voices, cache %u KB, underruns %u", double(mixLoad() * 100.0f), voices(),
                   unsigned(cacheBytes_ / 1024), unsigned(mixer_->underruns.load()));
     }
