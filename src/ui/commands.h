@@ -26,7 +26,7 @@ enum class Cmd : uint8_t {
     ReturnToStations,
     Jump,             // FTL jump / open star map
     Cloak,
-    TeleportSend,
+    TeleportSend,     // L+R+Down: teleporter hotkey, cycles "teleport to" / "teleport from"
     Hack,
     MindControl,
     Battery,
@@ -35,6 +35,7 @@ enum class Cmd : uint8_t {
     CrewPower,        // Crystal lockdown: selected crew, else a = crew index / b = room id (-1 none);
                       // a = -2: b = enemy room id (our boarders there)
     BoardFocus,       // R tap with our crew aboard the enemy: select them (D-pad on enemy rooms)
+    TeleportRecall,   // X while "teleport from" is picked: bring our crew back from the enemy ship
 };
 
 struct Command {

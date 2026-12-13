@@ -62,6 +62,8 @@ public:
     bool targeting() const { return targeting_; }
     // Beam direction pick: X confirms anywhere (TargetRoom with a = -1 off the enemy rooms).
     void setBeamAim(bool on) { beamAim_ = on; }
+    // Teleporter "teleport from" picked: X confirms anywhere (Cmd::TeleportRecall), no aiming.
+    void setRecallArmed(bool on) { recallArmed_ = on; }
     // While aiming: L moved the D-pad to own rooms (R moves it back to enemy rooms).
     bool ownFocus() const { return ownFocus_; }
     DpadMode dpadMode() const { return dpadMode_; }
@@ -95,6 +97,7 @@ private:
     bool enemyFocus_ = false;  // D-pad on enemy rooms to order our boarders (R tap)  // rOpened_: R+Start opened the ship screen
     bool targeting_ = false;
     bool beamAim_ = false;
+    bool recallArmed_ = false;
     bool ownFocus_ = false;
     float speed_ = 2.5f;
     bool triArmed_ = false;  // L+R+Triangle pressed: tap = return to stations, hold = save stations

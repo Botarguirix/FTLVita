@@ -30,8 +30,10 @@ int hudSystemOrder(const game::Ship& ship, data::SystemId* out, int* nMain = nul
 class PowerHud {
 public:
     void layout(const game::Ship& ship);  // recompute columns (call after ship change)
+    // teleLit: teleporter buttons lit once charged, bit 0 = "teleport to" (top), bit 1 = "teleport
+    // from" (bottom); the others show their off art.
     void draw(const game::Ship& ship, gfx::TextureCache& tc, gfx::QuadBatch& qb, const gfx::Font* font,
-              int hoverSys) const;
+              int hoverSys, int teleLit = 3) const;
     int top() const { return top_; }  // highest y used (for layout of other HUD parts)
     // Activation button art of cloaking / teleporter / hacking / mind control / battery (img/systemUI,
     // fixed names, generic button_default / button_charging for mind, battery and hacking's stripes);
@@ -55,7 +57,8 @@ private:
         std::string frame, iconOff, iconOn, stripesOff, stripesOn, iconOff2, iconOn2;  // PAK names, frame empty = no art
         int stripeTop = 0, stripeBot = 0, stripeDy = 0;
     };
-    void drawButton(const game::SystemState& s, int x, int top, gfx::TextureCache& tc, gfx::QuadBatch& qb) const;
+    void drawButton(const game::SystemState& s, int x, int top, gfx::TextureCache& tc, gfx::QuadBatch& qb,
+                    int lit) const;
     ButtonArt art_[data::SYS_COUNT];
     int colW_ = 21;
     Col cols_[data::SYS_COUNT];

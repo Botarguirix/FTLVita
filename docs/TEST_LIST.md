@@ -501,8 +501,12 @@ Verified so far only on desktop (ASan) + PPSSPP headless (60 fps emulated). Noth
   "HACK nn%*"; when it reads READY, L+R+← again = pulse (enemy column turns purple, e.g. shields drop).
 - Teleporter (Mantis A): move 1–2 crew into the teleporter room, L+R+↓ → ✕ on an enemy room; crew appear
   in normal colours on the enemy ship and fight / sabotage, then stay put. R tap alone selects them (cursor on
-  their room); D-pad between enemy rooms, ✕ moves them, ○ deselects, L back home. L+R+↓ with nobody in the
-  teleporter room recalls them. Boarding drones can't be selected.
+  their room); D-pad between enemy rooms, ✕ moves them, ○ deselects, L back home. Boarding drones can't be selected.
+  Retrieve: with crew aboard, L+R+↓ picks "teleport from" when nobody is in the teleporter room (cursor = teleport-in
+  art, bottom half of the HUD button lit, top off), ✕ anywhere brings them back. With crew in the teleporter room too,
+  L+R+↓ first picks "teleport to" (top half lit), again → "teleport from", again → back; ✕ in "from" retrieves even
+  though the room is occupied; returning crew that don't fit appear in the nearest room with space. Not charged: both
+  halves show the charging stripes; charged with nobody to send / retrieve: that half is drawn off.
 - Enemy boarders on your ship are drawn in normal colours, can't be selected, and your crew in that room fight them.
 - Sensors 3 (or hacking drone on enemy weapons): small charge bar beside each enemy weapon; purple and running
   back during a hack pulse. Hacking drone on any enemy system: its power pips show at any sensor level.
