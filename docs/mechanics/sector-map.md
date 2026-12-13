@@ -35,7 +35,7 @@ from the earlier (non-lattice) generator load unchanged and keep that shape unti
 `SECTOR MAP` (game text `sector_title`), solid links, nodes coloured by type with a light rim; the flown
 path yellow, the way ahead white, everything out of reach (behind, or not reachable from here) dimmed as in
 the original; yellow bracket corners (selected: green) on the choices with compact "1. <name>" boxes above /
-below them, the ship icon (`map_icon_ship`, fallback a small triangle) left of the current node, legend
+below them, Long-Ranged Scanners marks (ship: `map_icon_triangle_yellow` up-right of the beacon; hazard: `map_icon_hazard`, a hatched circle, up-left; drawn fallbacks if missing), the ship icon (`map_icon_ship`, fallback a small triangle) left of the current node, legend
 "Civilian / Hostile / Nebula" (game text `sector_legend_*`). No column numbers or Last Stand label (the
 original has neither). Sector select: D-pad picks, X jumps.
 From the star map R shows the same map read-only (O / R closes).
