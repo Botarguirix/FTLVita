@@ -19,6 +19,17 @@ Source: observation + data files. Confidence noted per item.
   forward/right); `mirror=true` flips across the barrel axis. `mountPoint` (art px) is placed on mount (x,y),
   mount coordinates relative to the hull image. Blueprint weaponList index i -> mount i. (UNVERIFIED, looks right)
 - Weapons drawn over the hull in deployed state; retract-under-hull along `slide` when unpowered: TODO, distance unknown.
+- Artillery guns (`<artillery weapon=...>` systems, systemList order) use the mounts after the weapon slots:
+  gun k -> mount `weaponSlots` (default 4) + k. Fits every layout: Federation cruiser 4 + 1 = 5 mounts,
+  flagship stages 4 + 4 / 3 / 2 = 8 / 7 / 6 mounts (boss mounts 0-3 slide `up` and stay empty, the flagship
+  has no normal weapons: the dark U-shaped cradles on its hull are those empty sockets). Checked against
+  `boss_1_cloak.png`, whose outline art includes the four guns: with the cloak at hull + `<cloak>` offset the
+  outlines sit on our guns within ~2 px. Enemy mounts / cloak offsets are relative to the `ships_glow`
+  hull (the `ships_noglow` copy is ~`glowOffset` smaller per side). `ARTILLERY_FED` art is `blank.png`
+  (the cannon is part of the hull). (Confidence: medium, matches the data.)
+- Charge look: weaponAnim frames 0..`chargedFrame` show the charge (0 idle, `chargedFrame` ready), the
+  frame follows `chargeFrac()`; e.g. the flagship laser's lights go red while charging and green when
+  ready (`boss_1_strip12`). Firing frames (`fireFrame`..) are not played yet. (UNVERIFIED frame pacing.)
 - Shield image `img/ship/<img>_shields1.png` (player art is exactly 2x ELLIPSE w,h; enemies share
   `enemy_shields.png` 340x410, stretched to 2x ELLIPSE) centred on `ShipLayout::shieldCenter`: room-bounds
   centre + ELLIPSE (x,y) + (0, VERTICAL). (UNVERIFIED; see combat.md "Projectile paths")
