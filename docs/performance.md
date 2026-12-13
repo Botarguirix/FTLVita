@@ -22,6 +22,11 @@ hardware that line shows whether ARK's own CPU-speed setting overrides ours.
 (depends on model, battery age, screen brightness and Wi-Fi). Players who prefer battery life put
 `clock=222` (or `clock=keep`) in `env.txt`. UNTESTED on hardware (2026-12-13).
 
+**ARK overrides it (PSP-E1000, ARK, 2026-12-13):** with ARK's in-game CPU clock set to 333, the log reads
+`clock: before cpu 333 / bus 166 MHz, set 222/222/111, after cpu 333 / bus 166 MHz`: the call reports no error
+but the clock stays where ARK put it, so `clock=222|266|300` only works when ARK's own in-game clock
+setting is left at its default. The default (raise if lower) never conflicts with ARK.
+
 ## FPU traps
 
 The Allegrex FPU can trap on divide-by-zero / invalid operations; on the PSP a trap kills the game with no
@@ -68,10 +73,26 @@ ratio is exactly the clock ratio (1.5x) and absolute times are far below the rea
 only show that the clock change takes effect; **real hardware numbers are still needed** (same `env.txt`,
 read `log.txt`).
 
+### Real hardware (2026-12-13, PSP-E1000, ARK clock 333 MHz, Release EBOOT)
+
+Both runs ran at 333 / 166 MHz (ARK kept its clock over `clock=222`, see above), so there is no 222 MHz
+baseline yet.
+
+| window | frame cpu avg | cpu max | GE wait avg | missed vblanks | mixer |
+|---|---|---|---|---|---|
+| boot + loading | 9.2-9.6 ms | 0.9-1.2 s (loading) | 0.8 ms | 15/600 | 5.1% (2 voices) |
+| fight | 4.7 ms | 26-28 ms | 0.6 ms | 2-3/600 | 8.8% (8 voices) |
+| fight | 5.0 ms | 25-27 ms | 0.3 ms | 3/600 | 6.2% (4 voices) |
+| after the fight | 4.5 ms | 25 ms | 0.8 ms | 2/600 | 4.5% (1 voice) |
+
+The real PSP is ~3.5x slower than PPSSPP's cycle count suggests, but an average frame still uses under a
+third of the 16.7 ms budget; the misses are single ~25 ms spikes (2-3 per 10 s), worth chasing next.
+
 ## Music decoding (sceAtrac idea)
 
 Music is IMA ADPCM decoded in software in the mixer, both layers (explore / battle) always, so the
 crossfade stays in sync. In the emulator the mixer with one sound effect playing takes ~6% of real time at
-222 MHz, so music decoding plus output is at most that; each extra voice adds ~1%. Not converted to
-sceAtrac (yet): decide after hardware `audio: mix` numbers. A cheaper first step would be skipping the
+222 MHz, so music decoding plus output is at most that; each extra voice adds ~1%. On hardware at 333 MHz
+the mixer takes 4.5% (1 voice) to 8.8% (8 voices): music is at most ~4% of the CPU, so sceAtrac is not
+worth its risk now. A cheaper first step would be skipping the
 decode of a layer at zero gain (IMA blocks decode independently, so it can resume at any block).
