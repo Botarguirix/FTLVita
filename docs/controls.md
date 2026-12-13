@@ -53,7 +53,7 @@ Holding R shows a drone panel above the weapon slots (key, short name, power pip
 | △ (tap) | Return crew to their saved stations (default: starting positions) |
 | △ (hold ~0.75 s) | Save where the crew stand now as their stations (hold only) |
 | ↑ | Cloak (when charged) |
-| ↓ | Teleporter: crew in the teleporter room → aim, ✕ on enemy room sends them; nobody in the room → recall boarders |
+| ↓ | Teleporter: picks "teleport to" (crew in the teleporter room: aim, ✕ on an enemy room sends them) or "teleport from" (crew aboard the enemy: ✕ anywhere retrieves them, whoever stands in the teleporter room); press again to switch when both work. The HUD button's top (to) / bottom (from) half lights for the picked one, or for each usable one when none is picked |
 | ← | Hacking: no drone yet → aim, ✕ on an enemy system room launches it; drone attached → hack pulse |
 | → | Mind control: then X on a room of either ship (enemy crew there, or your own controlled crew to free) |
 | Start | Battery |

@@ -9,7 +9,7 @@ const char* cmdName(Cmd c) {
         "None", "TogglePause", "OpenMenu", "OpenShip", "SelectCrew", "SelectAllCrew", "Deselect", "MoveCrew",
         "PowerUp", "PowerDown", "ToggleWeapon", "ToggleDrone", "ToggleAutofire", "TargetRoom", "ToggleDoor",
         "OpenAllDoors", "CloseAllDoors", "ReturnToStations", "Jump", "Cloak", "TeleportSend", "Hack",
-        "MindControl", "Battery", "RoomAction", "SaveStations", "CrewPower", "BoardFocus",
+        "MindControl", "Battery", "RoomAction", "SaveStations", "CrewPower", "BoardFocus", "TeleportRecall",
     };
     unsigned i = unsigned(c);
     return i < sizeof kNames / sizeof kNames[0] ? kNames[i] : "?";
@@ -318,7 +318,8 @@ void HybridInput::update(const plat::InputState& in, const TargetSet& targets, C
     // ---- Base layer ----
     if (in.pressed & BTN_START) out.push(Cmd::TogglePause);
     if (in.pressed & BTN_CROSS) {
-        if (beamAim_ && targeting_ && !ownFocus_ && !(h && h->kind == TargetKind::EnemyRoom))
+        if (recallArmed_) out.push(Cmd::TeleportRecall);
+        else if (beamAim_ && targeting_ && !ownFocus_ && !(h && h->kind == TargetKind::EnemyRoom))
             out.push(Cmd::TargetRoom, -1);
         else if (!h) out.push(Cmd::Deselect);
         else if (h->kind == TargetKind::Crew) out.push(Cmd::SelectCrew, h->id, 2);  // direct index

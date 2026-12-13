@@ -197,7 +197,8 @@ struct ShipViewer {
     game::Ship sim;       // simulation
     game::Battle battle;
     // Aiming at the enemy ship: weapon (slot in `targeting`), beam end room, hack drone, teleport.
-    enum class Aim : uint8_t { None, Weapon, Beam2, Hack, Teleport, Mind };
+    // Recall = the teleporter's "teleport from" picked (X confirms, nothing to aim at).
+    enum class Aim : uint8_t { None, Weapon, Beam2, Hack, Teleport, Mind, Recall };
     Aim aim = Aim::None;
     int targeting = -1;  // weapon slot being aimed
     int lastWeaponSlot = -1;     // double click on a weapon key powers it off
@@ -559,6 +560,26 @@ struct ShipViewer {
     void cancelAim() {
         aim = Aim::None;
         targeting = -1;
+    }
+    // Teleporter options right now (charge aside): send = own crew standing in the teleporter room
+    // and an enemy to send them to; recall = own crew aboard the enemy (FTL lets you retrieve them
+    // whoever stands in the teleporter room).
+    bool teleportCanSend() const {
+        const int tr = sim.teleporterRoom();
+        if (tr < 0 || !enemyOk) return false;
+        for (int i = 0; i < sim.crewCount(); ++i) {
+            const game::Crew& c = sim.crew(i);
+            if (c.alive && !sim.hostile(c) && !c.traits.drone && !c.moving && c.room == tr) return true;
+        }
+        return false;
+    }
+    bool teleportCanRecall() const { return sim.teleporterRoom() >= 0 && battle.crewAway(0) > 0; }
+    // Power HUD teleporter buttons: bit 0 = "teleport to" (top) lit, bit 1 = "teleport from"
+    // (bottom) lit. While one is picked only that one is lit; otherwise each one that can be used.
+    int teleportButtons() const {
+        if (aim == Aim::Teleport) return 1;
+        if (aim == Aim::Recall) return 2;
+        return (teleportCanSend() ? 1 : 0) | (teleportCanRecall() ? 2 : 0);
     }
     // A weapon being aimed at the enemy (not a heal / repair / lockdown bomb, which aims at our own rooms).
     bool aimingEnemyWeapon() const {
@@ -1672,6 +1693,7 @@ struct ShipViewer {
                         break;
                     }
                     case Aim::None: boardRoomAction(c.a); return;
+                    case Aim::Recall: return;  // X goes to Cmd::TeleportRecall
                 }
                 aim = Aim::None;
                 targeting = -1;
@@ -1711,21 +1733,36 @@ struct ShipViewer {
                 }
                 break;
             case ui::Cmd::TeleportSend: {
-                int tr = sim.teleporterRoom();
-                if (tr < 0) { say("No teleporter"); break; }
-                bool inRoom = false;
-                for (int i = 0; i < sim.crewCount(); ++i)
-                    inRoom |= sim.crew(i).alive && !sim.hostile(sim.crew(i)) && sim.crew(i).room == tr;
-                if (!sim.systemReady(data::SYS_TELEPORTER)) say("Teleporter not charged");
-                else if (inRoom && enemyOk) {
+                // Hotkey: picks "teleport to" or "teleport from", whichever can be used (send first);
+                // pressed again it cycles to the other one when both can.
+                if (sim.teleporterRoom() < 0) { say("No teleporter"); break; }
+                const bool canSend = teleportCanSend(), canRecall = teleportCanRecall();
+                if (!sim.systemReady(data::SYS_TELEPORTER)) {
+                    say("Teleporter not charged");
+                    break;
+                }
+                const bool toRecall = aim == Aim::Teleport || !canSend;
+                if (toRecall && canRecall) {
+                    cancelAim();
+                    aim = Aim::Recall;
+                    say(canSend ? "Teleport from: X to retrieve crew, again for teleport to" : "Teleport from: X to retrieve crew");
+                } else if (canSend) {
+                    cancelAim();
                     aim = Aim::Teleport;
-                    say("Teleport: pick an enemy room");
-                } else if (battle.crewAway(0) > 0) {
-                    if (battle.teleportRecall(0) > 0) sfx("teleport");
-                    say("Crew recalled");
+                    say(canRecall ? "Teleport to: pick an enemy room, again for teleport from" : "Teleport to: pick an enemy room");
                 } else {
                     say("Move crew into the teleporter room first");
                 }
+                break;
+            }
+            case ui::Cmd::TeleportRecall: {
+                if (aim != Aim::Recall) break;
+                cancelAim();
+                const int n = battle.teleportRecall(0);
+                if (n) sfx("teleport");
+                char m[48];
+                snprintf(m, sizeof m, n ? "Retrieved %d crew" : "Teleport failed", n);
+                say(m);
                 break;
             }
             case ui::Cmd::ReturnToStations:
@@ -2044,11 +2081,15 @@ struct ShipViewer {
         if (ftlWarnT > 0) ftlWarnT -= 1.0f / 60.0f;
         // Every aim needs an enemy ship: drop one left over from a fight that ended any way.
         if (!enemyOk) cancelAim();
+        // "Teleport from" lapses once there is nobody left to retrieve or the charge is gone.
+        if (aim == Aim::Recall && (!teleportCanRecall() || !sim.systemReady(data::SYS_TELEPORTER))) cancelAim();
+        if (aim == Aim::Teleport && !sim.systemReady(data::SYS_TELEPORTER)) cancelAim();
         // Heal / repair bombs aim at our own rooms: D-pad keeps its normal own-ship focus.
         const bool ownAim = aim == Aim::Weapon && targeting >= 0 && targeting < int(sim.weapons().size()) &&
                             sim.weapons()[size_t(targeting)].bp->support();
-        input.setTargeting(aim != Aim::None && !ownAim);
+        input.setTargeting(aim != Aim::None && aim != Aim::Recall && !ownAim);
         input.setBeamAim(aim == Aim::Beam2);
+        input.setRecallArmed(aim == Aim::Recall);
         input.setBoarderRoom(boarderRoom());
         // Boarder selection: only our own crew aboard (recalled / dead ones drop out).
         for (int i = 0; i < enemy.crewCount(); ++i)
@@ -2720,7 +2761,14 @@ struct ShipViewer {
                 snprintf(out, n, "{X} Fire at room  {DPAD} Enemy rooms  {O} Cancel  {R}+same key twice: power off"); return;
             case Aim::Beam2: snprintf(out, n, "{X} Fire beam along this line  {NUB} Aim direction  {O} Back"); return;
             case Aim::Hack: snprintf(out, n, "{X} Launch hacking drone at system  {O} Cancel"); return;
-            case Aim::Teleport: snprintf(out, n, "{X} Teleport crew to room  {O} Cancel"); return;
+            case Aim::Teleport:
+                snprintf(out, n, "{X} Teleport crew to room  %s{O} Cancel",
+                         teleportCanRecall() ? "{L}{R}{DOWN} Teleport from  " : "");
+                return;
+            case Aim::Recall:
+                snprintf(out, n, "{X} Retrieve crew from the enemy ship  %s{O} Cancel",
+                         teleportCanSend() ? "{L}{R}{DOWN} Teleport to  " : "");
+                return;
             case Aim::Mind: snprintf(out, n, "{X} Mind control a crewman in this room (either ship)  {O} Cancel"); return;
             case Aim::None: break;
         }
@@ -3466,6 +3514,11 @@ struct ShipViewer {
         batch.flush();
     }
 
+    // Cursor texture: the mode's art, else the plain pointer.
+    const gfx::Texture* cursorTex() {
+        const gfx::Texture* t = cache.get(cursorArt());
+        return t ? t : cache.get("img/mouse/pointerValid.png");
+    }
     // Cursor art per aiming mode (img/mouse); crosshairs light up over an enemy room.
     const char* cursorArt() const {
         const int h = input.hovered();
@@ -3475,6 +3528,7 @@ struct ShipViewer {
             case Aim::Hack: return onEnemy ? "img/mouse/mouse_hacking_valid.png" : "img/mouse/mouse_hacking.png";
             case Aim::Mind: return onEnemy ? "img/mouse/mouse_mind_valid.png" : "img/mouse/mouse_mind.png";
             case Aim::Teleport: return "img/mouse/mouse_teleport_out1.png";
+            case Aim::Recall: return "img/mouse/mouse_teleport_in1.png";
             default: return onEnemy ? "img/mouse/mouse_crosshairs_valid.png" : "img/mouse/mouse_crosshairs.png";
         }
     }
@@ -4433,7 +4487,7 @@ struct ShipViewer {
                                 targets.items[h].kind == ui::TargetKind::System)
                          ? targets.items[h].sysId
                          : -1;
-            power.draw(sim, cache, batch, small, hs);
+            power.draw(sim, cache, batch, small, hs, teleportButtons());
         }
         batch.flush();
         const uint32_t white = rgba(240, 240, 240), hi = rgba(255, 200, 60);
@@ -4496,7 +4550,7 @@ struct ShipViewer {
             drawMenu();
         } else if (runMode && runUi.active(run)) {
             // overlay: no cursor
-        } else if (const gfx::Texture* cur = cache.get(cursorArt())) {
+        } else if (const gfx::Texture* cur = cursorTex()) {
             plat::Sprite sp{floorf(input.cursorX()), floorf(input.cursorY()), float(cur->w), float(cur->h), 0, 0,
                             float(cur->w), float(cur->h), 0xFFFFFFFF};
             plat::drawSprites(cur->handle, &sp, 1, false);

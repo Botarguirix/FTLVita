@@ -109,7 +109,10 @@ gone at once, hack pulses end, the hacked room and hacked doors unlock (`Battle:
 
 Send: crew standing in the teleporter room (not walking) are moved into the enemy ship's crew list at the
 chosen room. Requires a charged teleporter (20 / 15 / 10 s by level) and no enemy Zoltan shield.
-Recall: brings every own crew member back (needs a charge). Crew left aboard a destroyed ship die.
+Recall: brings every own crew member back (needs a charge), also when the teleporter room is occupied
+(observed in the original: retrieving works while charged, whoever stands in the room). Returning crew take the teleporter room's free
+tiles, the rest the nearest room (by centre distance) with space (placement UNVERIFIED: the original stacks them in
+the room and lets them walk out). Crew left aboard a destroyed ship die.
 Intruders: fight any hostile in the same room; with no defenders they sabotage the room's system
 (0.12 bars/s) then walk to the nearest intact system room. Melee 6 hp/s × race (mantis 1.5, engi 0.5).
 Medbay heals only own crew.
