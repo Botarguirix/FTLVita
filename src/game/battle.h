@@ -67,6 +67,12 @@ public:
         ownBombs_.clear();
         surge_ = Surge::None;
         surgeDrones_.clear();
+        // The beacon's hazard ends with the fight / on the jump: no lock-on warning, battery shots or
+        // flak pieces carry over to the next beacon (startHazard / setEnvironment set it again).
+        env_.clear();
+        envTarget_.clear();
+        asbLocked_ = asbFakeDone_ = false;
+        fake_.clear();
     }
     bool active() const { return active_; }
     void tick(float dt);

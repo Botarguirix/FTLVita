@@ -24,7 +24,12 @@ the rules below come from the data files plus the FTL wiki ("Rebel Flagship", "T
   0 fuel the distress call counts as a turn too).
 - Its next jump is drawn as a red line from its beacon: dashed = it jumps in two turns, solid = it jumps
   at the end of your next turn. The map header shows the stage and whether it attacks the base.
-- If it spends **3 turns in a row** at the base, the base falls and the run is lost (our own text).
+- If it spends **3 turns in a row** at the base, the base falls and the run is lost (wiki "The Rebel
+  Flagship"; game text `pc_boss`: "if it spends three consecutive turns there"). The turn it arrives on
+  does not count: the map box switches to `boss_jumps` ("Turns until the base is destroyed") showing 3,
+  then 2, 1, and the base falls at the end of the third turn after its arrival. Jumping to the base
+  when 1 is shown still uses up that last turn (wiki: "Do not jump away if you only have 1 turn
+  remaining").
 - Instead of the sweeping fleet band, the Rebels **warn 2 random beacons per turn** (flashing red ring)
   and take them at the end of the next turn (red; arriving there = elite rebel fight, as elsewhere).
   UNVERIFIED: the number per turn.

@@ -140,13 +140,14 @@ public:
 
     // ---- The Last Stand (sector 8, M9; docs/mechanics/flagship.md) ----
     // The flagship moves one beacon toward the Federation base every second player turn (jump or
-    // wait); 3 turns at the base loses the run. Rebels take single warned beacons each turn.
+    // wait); 3 turns at the base (after the one it arrives on) lose the run. Rebels take single warned beacons each turn.
     bool finalSector() const { return sectorName_ == "FINAL"; }
     int flagship() const { return flagship_; }          // beacon, -1 = none
     int flagshipNext() const { return flagNext_; }      // beacon it jumps to next
     bool flagshipJumpsNext() const { return flagTimer_ <= 1; }  // ... at the end of the next turn
     int baseBeacon() const;
     int baseTurns() const { return baseTurns_; }
+    int baseTurnsLeft() const;         // flagship at the base: turns until it falls (3 on arrival), else -1
     int turnsUntilBase() const;        // player turns until the flagship reaches the base (0 there, -1 no flagship)
     bool repairBeacon(int i) const;    // an unvisited Rebel-sector repair station (event with <repair/>)
     int bossPhase() const { return bossPhase_; }  // 1..3, 4 = destroyed

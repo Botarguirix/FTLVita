@@ -1403,6 +1403,29 @@ void testCombat() {
         f.a.augments().push_back("ZOLTAN_BYPASS");
         CCHECK(f.battle.teleportSend(0, 1) >= 1);  // everyone standing in the teleporter room
     }
+    {  // recall works with the teleporter room full: the returning crew land in the nearest free room
+        Fight f;
+        f.init(0);
+        data::ShipSystemDef tp;
+        tp.id = data::SYS_TELEPORTER;
+        tp.room = 3;  // 1x2: two crew fill it
+        CCHECK(f.a.installSystem(tp, 1) && f.a.powerUp(data::SYS_TELEPORTER));
+        CCHECK(f.a.moveCrew(0, 3));
+        f.run(25);
+        const int sent = f.battle.teleportSend(0, 1);
+        CCHECK(sent >= 1 && f.battle.crewAway(0) == sent);
+        while (f.a.crewCount() < 2) f.a.addCrewMember("human");
+        CCHECK(f.a.moveCrew(0, 3) && f.a.moveCrew(1, 3));
+        const int uid = f.b.crew(f.b.crewCount() - 1).uid;  // one of ours aboard the enemy
+        f.run(25);  // recharged, both standing in the teleporter room
+        int inTp = 0;
+        for (int i = 0; i < f.a.crewCount(); ++i) inTp += f.a.crew(i).alive && f.a.crew(i).room == 3;
+        CCHECK(inTp == 2);
+        CCHECK(f.battle.teleportRecall(0) == sent);
+        CCHECK(f.battle.crewAway(0) == 0);
+        const int back = f.a.crewIndexByUid(uid);
+        CCHECK(back >= 0 && (f.a.crew(back).room == 2 || f.a.crew(back).room == 4));  // next door, not room 0
+    }
     {  // hazards continue without an enemy (wiki "Environmental Hazards"): rocks hit only your ship, flares light it, storm halves power
         data::ShipBlueprint bp;
         data::ShipLayout L;
@@ -1506,6 +1529,23 @@ void testCombat() {
                 CCHECK(a.breachCount() >= 1);
                 CCHECK(a.superShield() == 5);
             }
+        }
+        {  // the lock-on warning ends with the beacon: stop() (jump / flee / leaving the hazard) clears it
+            game::Ship a;
+            soloShip(a);
+            game::Battle bt;
+            bt.startHazard(&a, 2, "PDS", "player");
+            for (int i = 0; i < 60 * 21 && !bt.asbLocked(); ++i) {
+                bt.tickHazard(1.0f / 60);
+                bt.events().clear();
+            }
+            CCHECK(bt.asbLocked());
+            bt.stop();
+            CCHECK(!bt.asbLocked());
+            CCHECK(bt.environment().empty());
+            CCHECK(bt.fakeShots().empty());
+            bt.startHazard(&a, 3, "asteroid", "");  // next beacon has another hazard: still no ASB warning
+            CCHECK(!bt.asbLocked());
         }
         {  // friendly battery (target "enemy") with a real enemy: the shot goes to the enemy ship, never the player
             data::ShipBlueprint bp2;

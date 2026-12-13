@@ -689,7 +689,9 @@ void RunUi::drawMap(const game::Run& run, gfx::QuadBatch& qb, const game::Ship& 
     const gfx::Texture* dYellow = tex("img/map/map_icon_diamond_yellow.png");
     const gfx::Texture* dBlue = tex("img/map/map_icon_diamond_blue.png");
     const gfx::Texture* warnIcon = tex("img/map/map_icon_warning.png");
-    const gfx::Texture* hazIcon = tex("img/map/map_icon_triangle_yellow.png");
+    // Long-Ranged Scanners: a warning triangle marks a ship, a hatched circle an environmental hazard.
+    const gfx::Texture* scanShipIcon = tex("img/map/map_icon_triangle_yellow.png");
+    const gfx::Texture* hazIcon = tex("img/map/map_icon_hazard.png");
     const gfx::Texture* shipIcon = tex("img/map/map_icon_ship.png");
     const gfx::Texture* bossIcon = tex("img/map/map_icon_boss.png");
     const gfx::Texture* target = tex("img/map/map_icon_diamond_circle.png");
@@ -729,8 +731,18 @@ void RunUi::drawMap(const game::Run& run, gfx::QuadBatch& qb, const game::Ship& 
         else if (!run.overtaken(i) && (lostNext || (b.warn && blink)))
             frame(qb, int(x) - 4, int(y) - 4, 9, 9, 0, rgba(255, 90, 70));
         if (*run.scanHazard(i)) {  // known environment hazard (Long-Ranged Scanners / revealed)
-            if (hazIcon) icon(hazIcon, x - 7, y - 9);
-            else qb.rect(int(x) - 10, int(y) - 12, 5, 5, rgba(250, 210, 60));
+            if (hazIcon) icon(hazIcon, x - 8, y - 8);
+            else {  // circle with diagonal lines, r = 4
+                const int cx = int(x) - 8, cy = int(y) - 8;
+                for (int dy = -5; dy <= 5; ++dy)
+                    for (int dx = -5; dx <= 5; ++dx) {
+                        const int d2 = dx * dx + dy * dy;
+                        if (d2 > 30) continue;
+                        const bool ring = d2 >= 17, hatch = d2 < 17 && (dx + dy + 30) % 3 == 0;
+                        if (ring || hatch) qb.rect(cx + dx, cy + dy, 1, 1, rgba(250, 210, 60));
+                        else qb.rect(cx + dx, cy + dy, 1, 1, rgba(40, 30, 0, 200));
+                    }
+            }
         }
         if (i == fs) {
             if (bossIcon) icon(bossIcon, x, y);
@@ -764,13 +776,16 @@ void RunUi::drawMap(const game::Run& run, gfx::QuadBatch& qb, const game::Ship& 
     qb.flush();
 
     // --- labels: boxed tags with a pointer down to the beacon (EXIT green, flagship red), then the
-    // Long-Ranged Scanner "SHIP" marks avoiding them.
+    // Long-Ranged Scanner ship triangles avoiding them.
     struct Box {
         float x, y, w, h;
     };
     std::vector<Box> used;
-    for (int i = 0; i < int(bs.size()); ++i) {  // beacons and the ship icon are obstacles too
+    for (int i = 0; i < int(bs.size()); ++i) {  // beacons, hazard marks and the ship icon are obstacles too
         used.push_back(Box{mx(bs[size_t(i)].x) - 4, my(bs[size_t(i)].y) - 4, 9, 9});
+        if (*run.scanHazard(i)) used.push_back(Box{mx(bs[size_t(i)].x) - 14, my(bs[size_t(i)].y) - 14, 12, 12});
+        if (!run.overtaken(i) && (run.behindFront(nx, i) || bs[size_t(i)].warn))  // warning mark up-right
+            used.push_back(Box{mx(bs[size_t(i)].x) + 1, my(bs[size_t(i)].y) - 11, 10, 10});
         if (i == run.current()) used.push_back(Box{mx(bs[size_t(i)].x) - 13, my(bs[size_t(i)].y) - 11, 27, 22});  // orbit
     }
     const size_t obstacles = used.size();
@@ -782,7 +797,6 @@ void RunUi::drawMap(const game::Run& run, gfx::QuadBatch& qb, const game::Ship& 
         }
         return false;
     };
-    const float lh = float(small->lineHeight());
     const float bh = 11;
     for (int i = 0; i < int(bs.size()); ++i) {
         const game::Beacon& b = bs[size_t(i)];
@@ -815,22 +829,27 @@ void RunUi::drawMap(const game::Run& run, gfx::QuadBatch& qb, const game::Ship& 
         qb.flush();
         small->draw(r.x + 3, floorf(small->inkCenterY(tag, r.y + r.h / 2)), tag, ec);
     }
+    const float tw = scanShipIcon ? float(scanShipIcon->w) : 9, th = scanShipIcon ? float(scanShipIcon->h) : 8;
     for (int i = 0; i < int(bs.size()); ++i) {
         if (!run.scanShip(i)) continue;
         const float x = mx(bs[size_t(i)].x), y = my(bs[size_t(i)].y);
-        const char* s = "SHIP";
-        const float sw = float(small->measure(s));
-        const Box at[4] = {{x - sw / 2, y - 6 - lh, sw, lh}, {x + 8, y - lh / 2, sw, lh}, {x - 8 - sw, y - lh / 2, sw, lh},
-                           {x - sw / 2, y + 5, sw, lh}};
+        // Up-right of the beacon (mirror of the hazard mark), else right, left, below.
+        const Box at[4] = {{x + 3, y - 3 - th, tw, th}, {x + 6, y - th / 2, tw, th}, {x - 6 - tw, y - th / 2, tw, th},
+                           {x - tw / 2, y + 6, tw, th}};
         int pick = 0;
         for (int c = 0; c < 4; ++c)
-            if (!hits(Box{at[c].x, at[c].y + 2, at[c].w, at[c].h - 3}, obstacles)) {
+            if (!hits(at[c], obstacles)) {
                 pick = c;
                 break;
             }
-        small->draw(floorf(at[pick].x), floorf(at[pick].y), s, rgba(255, 170, 60));
-        used.push_back(at[pick]);
+        const Box& r = at[pick];
+        if (scanShipIcon) icon(scanShipIcon, r.x + tw / 2, r.y + th / 2);
+        else
+            for (int k = 0; k < 8; ++k)  // warning triangle, apex up
+                qb.rect(int(r.x) + 4 - k / 2, int(r.y) + k, 1 + (k / 2) * 2, 1, rgba(250, 190, 50));
+        used.push_back(r);
     }
+    qb.flush();
 
     // --- frame: "BEACON MAP" tab (art from the map overlay) and a light 2 px outline.
     const gfx::Texture* ov = tex("img/map/map_overlay.png");
@@ -851,11 +870,12 @@ void RunUi::drawMap(const game::Run& run, gfx::QuadBatch& qb, const game::Ship& 
     // Last Stand status (the original's "Jumps until the flagship is in range" box, right of the tab) and
     // the red warning when the flagship jumps at the end of the next turn.
     if (run.finalSector() && run.flagship() >= 0) {
-        const bool attack = run.baseTurns() > 0;
+        const int left = run.baseTurnsLeft();
+        const bool attack = left >= 0;
         char st[64], nm[8];
-        if (attack) snprintf(st, sizeof st, "Flagship attacking the base");
+        if (attack) snprintf(st, sizeof st, "%s", run.uiText("boss_jumps", "Turns until the base is destroyed").c_str());
         else snprintf(st, sizeof st, "Jumps until the flagship is in range");
-        snprintf(nm, sizeof nm, "%d", attack ? run.baseTurns() : run.turnsUntilBase());
+        snprintf(nm, sizeof nm, "%d", attack ? left : run.turnsUntilBase());
         const int tw = small->measure(st), px = 136, pw = tw + 14, nw = 22;
         const uint32_t ec = attack ? rgba(255, 110, 95) : edge;
         frame(qb, px, 1, pw, 15, rgba(84, 62, 60, 235), ec);

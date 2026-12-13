@@ -136,7 +136,10 @@ bool PowerHud::hasButtonArt(data::SystemId id) const {
 // Activation button above an activated system's bars, like the FTL jump button: the art itself is
 // the progress bar. Frame + dim charging stripes, the lit stripes rising bottom-up with the charge;
 // ready: the lit icon (pulsing while the system runs). Unpowered: dim stripes only.
-void PowerHud::drawButton(const game::SystemState& s, int x, int top, gfx::TextureCache& tc, gfx::QuadBatch& qb) const {
+// lit: icons lit once ready, bit 0 = main (top) icon, bit 1 = second (bottom) icon; unlit ones show
+// their off art.
+void PowerHud::drawButton(const game::SystemState& s, int x, int top, gfx::TextureCache& tc, gfx::QuadBatch& qb,
+                          int lit) const {
     const ButtonArt& a = art_[s.id];
     const gfx::Texture* frame = tc.get(a.frame.c_str());
     if (!frame) return;
@@ -162,11 +165,11 @@ void PowerHud::drawButton(const game::SystemState& s, int x, int top, gfx::Textu
             const int v = 170 + int(85.0f * (0.5f + 0.5f * sinf(s.active * 6.0f)));
             tint = rgba(v, v, v);
         }
-        const gfx::Texture* ic = tc.get(a.iconOn.c_str());
-        part(ic, 0, ic ? float(ic->h) : 0, 0, tint);
+        const gfx::Texture* ic = tc.get(((lit & 1) ? a.iconOn : a.iconOff).c_str());
+        part(ic, 0, ic ? float(ic->h) : 0, 0, (lit & 1) ? tint : 0xFFFFFFFFu);
         if (!a.iconOn2.empty()) {  // return button
-            const gfx::Texture* ic2 = tc.get(a.iconOn2.c_str());
-            part(ic2, 0, ic2 ? float(ic2->h) : 0, 0, tint);
+            const gfx::Texture* ic2 = tc.get(((lit & 2) ? a.iconOn2 : a.iconOff2).c_str());
+            part(ic2, 0, ic2 ? float(ic2->h) : 0, 0, (lit & 2) ? tint : 0xFFFFFFFFu);
         }
         return;
     }
@@ -231,7 +234,7 @@ void PowerHud::layout(const game::Ship& ship) {
 }
 
 void PowerHud::draw(const game::Ship& ship, gfx::TextureCache& tc, gfx::QuadBatch& qb, const gfx::Font* font,
-                    int hoverSys) const {
+                    int hoverSys, int teleLit) const {
     const uint32_t on = rgba(110, 230, 90), off = rgba(40, 46, 52), dmg = rgba(230, 70, 60), rim = rgba(0, 0, 0, 200),
                    sub = rgba(120, 190, 255), react = rgba(110, 230, 90), reactUsed = rgba(40, 46, 52);
     // Reactor column: free power (lit) stacked above used (dark).
@@ -353,7 +356,8 @@ void PowerHud::draw(const game::Ship& ship, gfx::TextureCache& tc, gfx::QuadBatc
     for (int c = 0; c < count_; ++c) {
         const game::SystemState* s = ship.system(cols_[c].id);
         if (!s || !hasButtonArt(s->id) || s->capacity <= 0) continue;
-        drawButton(*s, cols_[c].x, kBaseY - kIcon + 2 - s->capacity * (kBarH + kBarGap), tc, qb);
+        drawButton(*s, cols_[c].x, kBaseY - kIcon + 2 - s->capacity * (kBarH + kBarGap), tc, qb,
+                   s->id == data::SYS_TELEPORTER ? teleLit : 3);
     }
     qb.flush();
     // Ion lock above each ionized column, with the seconds until the system is clear.

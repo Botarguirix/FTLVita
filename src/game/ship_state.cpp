@@ -1198,9 +1198,27 @@ Crew Ship::removeCrew(int i) {
 
 int Ship::addCrew(Crew c, int roomId) {
     const data::Room* r = layout_.room(roomId);
+    // Room full (e.g. crew teleported back into an occupied teleporter room): the nearest room with
+    // a free tile instead, by centre distance (stable: ties keep layout order).
+    int order[data::kMaxRooms];
+    const int nRooms = layout_.roomCount < data::kMaxRooms ? layout_.roomCount : data::kMaxRooms;
+    for (int i = 0; i < nRooms; ++i) order[i] = i;
+    if (r) {
+        auto d2 = [&](int i) {
+            const data::Room& q = layout_.rooms[i];
+            const int dx = (2 * q.x + q.w) - (2 * r->x + r->w), dy = (2 * q.y + q.h) - (2 * r->y + r->h);
+            return dx * dx + dy * dy;
+        };
+        for (int i = 1; i < nRooms; ++i)  // insertion sort, at most kMaxRooms
+            for (int j = i; j > 0 && d2(order[j]) < d2(order[j - 1]); --j) {
+                const int t = order[j];
+                order[j] = order[j - 1];
+                order[j - 1] = t;
+            }
+    }
     for (int pass = 0; pass < 2; ++pass) {
-        for (int ri = 0; ri < layout_.roomCount; ++ri) {
-            const data::Room& rr = pass == 0 && r ? *r : layout_.rooms[ri];
+        for (int ri = 0; ri < nRooms; ++ri) {
+            const data::Room& rr = pass == 0 && r ? *r : layout_.rooms[order[ri]];
             for (int slot = 0; slot < rr.w * rr.h; ++slot) {
                 int tx = rr.x + slot % rr.w, ty = rr.y + slot / rr.w;
                 if (tileReserved(tx, ty, -1, c.owner)) continue;
