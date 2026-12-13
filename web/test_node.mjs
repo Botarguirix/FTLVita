@@ -24,7 +24,10 @@ for (let attempt = 1; ; attempt++) {
   } catch (e) {
     errors.push(String(e));
   }
-  if (!errors.length && py.loadedPackages.numpy && py.loadedPackages.pillow) break;
+  // loadedPackages is keyed by the lock file's package name ("Pillow", not "pillow"): compare lowercased.
+  const loaded = new Set(Object.keys(py.loadedPackages).map((k) => k.toLowerCase()));
+  if (!errors.length && loaded.has("numpy") && loaded.has("pillow")) break;
+  if (!errors.length) errors.push(`not in loadedPackages (has: ${[...loaded].join(", ") || "none"})`);
   if (attempt >= 4) {
     console.error(errors.join("\n"));
     process.exit(1);
