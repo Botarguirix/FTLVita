@@ -15,6 +15,8 @@
 #include <string>
 #include <vector>
 
+#include "audio/audio_clock.h"
+
 namespace core { class Pak; }
 
 namespace audio {
@@ -67,12 +69,12 @@ private:
     };
     struct Cached {
         Pcm* pcm = nullptr;
-        double lastUse = 0;  // seconds (main clock)
+        Nanos lastUse = 0;  // clock_ time
     };
     struct Late {  // played before it was decoded: starts if it arrives within 0.35 s
         std::string file;
         float volume, pan;
-        double at;
+        Nanos at;  // clock_ time of the play() call
     };
     void request(const std::string& file);
     void start(const Pcm* p, float volume, float pan, bool loop = false);
@@ -92,8 +94,8 @@ private:
     std::vector<Late> late_;
     uint32_t cacheBytes_ = 0;
     uint32_t cacheBudget_ = 3u << 20;
-    double now_ = 0;
-    float logT_ = 0;
+    Clock clock_;          // main-thread time (tick dt), integer nanoseconds
+    Nanos lastLog_ = 0;   // clock_ time of the last "audio:" log line
     std::string track_;
     uint32_t musicGen_ = 0;
     bool battle_ = false, hasBattle_ = false;

@@ -1,5 +1,7 @@
 # Memory (RAM) budget and profiling
 
+CPU clock, FPU traps and frame-time logging: [performance.md](performance.md).
+
 Goal: one EBOOT for every model, including the PSP-1000 (32 MB RAM, ~16 MB heap after the EBOOT image, the
 3 MB system-utility reserve and kernel use). 64 MB models have ~48 MB of heap.
 

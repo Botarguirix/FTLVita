@@ -5,6 +5,8 @@
 #include <pspdisplay.h>
 #include <pspgu.h>
 #include <pspkernel.h>
+#include <psppower.h>
+#include <pspsdk.h>
 #include <pspsysmem.h>
 #include <psprtc.h>
 #include <psputility.h>
@@ -93,12 +95,54 @@ void loadEnvFile() {
     fclose(f);
 }
 
+// FPU traps (CMake FTLPSP_FPU_TRAPS): on, divide-by-zero / invalid ops crash the thread with no
+// log, which finds bugs in test builds; release builds clear the trap-enable bits instead (IEEE
+// results: inf / NaN). The FPU control register is per thread, so every thread we create calls this.
+void fpuSetup() {
+#if !FTLPSP_FPU_TRAPS
+    pspSdkDisableFPUExceptions();
+#endif
+}
+
+// CPU / bus clock (docs/performance.md), before the audio thread starts. Default: raise to
+// 333/333/166 MHz (the PSP maximum; firmware default 222/222/111) only if the clock is lower, so a
+// clock that a CFW / plugin set higher stays. env.txt `clock=keep` leaves it alone;
+// `clock=222|266|300|333` sets that value (bus = CPU / 2). Logged before and after, so a log from
+// real hardware shows whether ARK's own clock setting wins.
+void setClock() {
+    const int cpu0 = scePowerGetCpuClockFrequencyInt(), bus0 = scePowerGetBusClockFrequencyInt();
+    const char* opt = getenv("clock");
+    int want = 333;
+    bool force = false;
+    if (opt && strcmp(opt, "keep") == 0) {
+        want = 0;
+    } else if (opt) {
+        const int v = atoi(opt);
+        if (v == 222 || v == 266 || v == 300 || v == 333) {
+            want = v;
+            force = true;
+        } else {
+            log("clock: ignoring clock=%s (keep, 222, 266, 300 or 333)", opt);
+        }
+    }
+    int r = 0;
+    if (want && (force || cpu0 < want)) r = scePowerSetClockFrequency(want, want, want / 2);
+    else want = 0;
+    char what[24];
+    if (want) snprintf(what, sizeof what, "set %d/%d/%d", want, want, want / 2);
+    else snprintf(what, sizeof what, "unchanged%s", opt && !strcmp(opt, "keep") ? " (keep)" : "");
+    log("clock: before cpu %d / bus %d MHz, %s, after cpu %d / bus %d MHz", cpu0, bus0, what,
+        scePowerGetCpuClockFrequencyInt(), scePowerGetBusClockFrequencyInt());
+    if (r < 0) log("clock: scePowerSetClockFrequency failed (%08x)", unsigned(r));
+}
+
 int exitCallback(int, int, void*) {
     g_quit = true;
     return 0;
 }
 
 int callbackThread(SceSize, void*) {
+    fpuSetup();
     int cb = sceKernelCreateCallback("exit_cb", exitCallback, nullptr);
     sceKernelRegisterExitCallback(cb);
     sceKernelSleepThreadCB();
@@ -134,6 +178,7 @@ int8_t axis(unsigned char v) {
 }  // namespace
 
 bool init() {
+    fpuSetup();  // main thread
     int th = sceKernelCreateThread("cb_thread", callbackThread, 0x11, 0xFA0, 0, nullptr);
     if (th >= 0) sceKernelStartThread(th, 0, nullptr);
 
@@ -141,6 +186,8 @@ bool init() {
     loadEnvFile();
     if (const char* fl = getenv("FTLPSP_FRAMES")) g_frameLimit = atol(fl);
     g_tickRes = sceRtcGetTickResolution();
+    setClock();
+    log("fpu traps %s", FTLPSP_FPU_TRAPS ? "on" : "off");
 
     sceCtrlSetSamplingCycle(0);
     sceCtrlSetSamplingMode(PSP_CTRL_MODE_ANALOG);
@@ -286,12 +333,34 @@ void endFrame() {
             log("gu list peak %d KB of %d KB", used / 1024, int(sizeof g_list / 1024));
         }
     }
+    // Frame timing (docs/performance.md): main-thread work since the last swap, and the wait
+    // for the GE to finish drawing, both in us; logged every 600 frames (~10 s).
+    static uint64_t t0 = 0, sumCpu = 0, sumGe = 0, maxCpu = 0, maxAll = 0;
+    static int n = 0, slow = 0;
+    const uint64_t t1 = timeUs();
     sceGuFinish();
     sceGuSync(0, 0);
+    const uint64_t t2 = timeUs();
+    if (t0) {
+        const uint64_t cpu = t1 - t0, all = t2 - t0;
+        sumCpu += cpu;
+        sumGe += t2 - t1;
+        if (cpu > maxCpu) maxCpu = cpu;
+        if (all > maxAll) maxAll = all;
+        if (all > 16667) ++slow;  // missed the next vblank: this frame showed for 2+ refreshes
+        if (++n == 600) {
+            log("frame: cpu avg %.2f ms max %.2f, ge wait avg %.2f, cpu+ge max %.2f, over 16.7 ms %d/600",
+                double(sumCpu) / n / 1000.0, double(maxCpu) / 1000.0, double(sumGe) / n / 1000.0,
+                double(maxAll) / 1000.0, slow);
+            sumCpu = sumGe = maxCpu = maxAll = 0;
+            n = slow = 0;
+        }
+    }
     savePump();  // the system utilities draw their dialogs over the finished frame
     oskPump();
     sceDisplayWaitVblankStart();
     sceGuSwapBuffers();
+    t0 = timeUs();
     ++g_frames;
 }
 
@@ -410,6 +479,7 @@ int g_audioCh = -1;
 alignas(64) int16_t g_abuf[2][kAudioFrames * 2];
 
 int audioThread(SceSize, void*) {
+    fpuSetup();
     int cur = 0;
     while (g_audioRun) {
         g_mix(g_abuf[cur], kAudioFrames, g_mixUser);
@@ -459,6 +529,7 @@ struct ThreadArgs {
     void* user;
 };
 int threadTrampoline(SceSize, void* argp) {
+    fpuSetup();
     ThreadArgs a = *static_cast<ThreadArgs*>(argp);
     a.fn(a.user);
     return 0;
