@@ -29,7 +29,9 @@ Source: observation + data files. Confidence noted per item.
   (the cannon is part of the hull). (Confidence: medium, matches the data.)
 - Charge look: weaponAnim frames 0..`chargedFrame` show the charge (0 idle, `chargedFrame` ready), the
   frame follows `chargeFrac()`; e.g. the flagship laser's lights go red while charging and green when
-  ready (`boss_1_strip12`). Firing frames (`fireFrame`..) are not played yet. (UNVERIFIED frame pacing.)
+  ready (`boss_1_strip12`). After a shot (charged on the last tick, not now, still powered) the frames
+  `chargedFrame`+1..end play once, 0.06 s each, so guns that fire the moment they are charged (artillery)
+  still show the green ready / firing look. (UNVERIFIED frame pacing.)
 - Shield image `img/ship/<img>_shields1.png` (player art is exactly 2x ELLIPSE w,h; enemies share
   `enemy_shields.png` 340x410, stretched to 2x ELLIPSE) centred on `ShipLayout::shieldCenter`: room-bounds
   centre + ELLIPSE (x,y) + (0, VERTICAL). (UNVERIFIED; see combat.md "Projectile paths")

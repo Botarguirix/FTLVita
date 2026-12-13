@@ -451,6 +451,7 @@ void ShipView::drawGibs(const View& v) const {
 
 void ShipView::tick(float dt, const Ship& ship) {
     animClock_ += dt;
+    tickWeapons(dt, ship);
     destroyedT_ = ship.destroyed() ? destroyedT_ + dt : 0.0f;
     // Cloak fades in / out over kCloakFade s (UNVERIFIED timing, docs/mechanics/combat.md).
     const float kCloakFade = 0.5f;
@@ -646,14 +647,40 @@ plat::Sprite ShipView::weaponSprite(const View& v, const WeaponGfx& w, uint32_t 
 }
 
 // Charge look (weaponAnim frames 0..chargedFrame, docs/mechanics/ship-rendering.md): frame 0 idle,
-// the charge bar walks the frames up to chargedFrame (ready). Firing frames are not played yet.
-int ShipView::weaponFrame(const WeaponGfx& w, const Ship& ship) {
+// the charge walks the frames up to chargedFrame (ready). After a shot the frames chargedFrame+1..end
+// play once (kFireFrameS each, UNVERIFIED pacing), so a gun that fires as soon as it is charged
+// (artillery, autofire) still shows its ready / firing look.
+static constexpr float kFireFrameS = 0.06f;
+
+const WeaponState* ShipView::weaponState(const WeaponGfx& w, const Ship& ship) {
     const std::vector<WeaponState>& list = w.idx >= 0 ? ship.weapons() : ship.artillery();
     const size_t i = size_t(w.idx >= 0 ? w.idx : -1 - w.idx);
-    if (i >= list.size() || w.anim.chargedFrame <= 0) return 0;
-    const WeaponState& ws = list[i];
-    if (ws.charged()) return w.anim.chargedFrame;
-    const int f = int(ws.chargeFrac() * float(w.anim.chargedFrame));
+    return i < list.size() ? &list[i] : nullptr;
+}
+
+void ShipView::tickWeapons(float dt, const Ship& ship) {
+    for (WeaponGfx& w : weapons_) {
+        const WeaponState* ws = weaponState(w, ship);
+        const bool charged = ws && ws->charged();
+        if (w.fireT >= 0.0f) {
+            w.fireT += dt;
+            if (w.fireT >= kFireFrameS * float(w.anim.length - w.anim.chargedFrame)) w.fireT = -1.0f;
+        }
+        // Charged last tick, not now, still powered: it fired (a depowered gun just loses its charge).
+        if (w.wasCharged && !charged && ws && ws->powered && w.anim.length > w.anim.chargedFrame + 1) w.fireT = 0.0f;
+        w.wasCharged = charged;
+    }
+}
+
+int ShipView::weaponFrame(const WeaponGfx& w, const Ship& ship) {
+    const WeaponState* ws = weaponState(w, ship);
+    if (!ws || w.anim.chargedFrame <= 0) return 0;
+    if (w.fireT >= 0.0f) {
+        const int f = w.anim.chargedFrame + 1 + int(w.fireT / kFireFrameS);
+        if (f < w.anim.length) return f;
+    }
+    if (ws->charged()) return w.anim.chargedFrame;
+    const int f = int(ws->chargeFrac() * float(w.anim.chargedFrame));
     return f < w.anim.chargedFrame ? f : w.anim.chargedFrame - 1;
 }
 

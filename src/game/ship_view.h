@@ -113,11 +113,15 @@ private:
         data::WeaponAnim anim;
         data::Mount mount;
         int idx = 0;  // weapon index (= mount index); artillery gun k: -1 - k
+        bool wasCharged = false;  // render: charged at the last tick
+        float fireT = -1.0f;      // render: s since the last shot (fire frames), -1 = idle
     };
+    static const WeaponState* weaponState(const WeaponGfx& g, const Ship& ship);
     void addWeaponGfx(const data::WeaponBlueprint* wb, int mount, int idx);
     // Screen sprite of weapon art g (shared by drawWeapons and weaponRect).
     plat::Sprite weaponSprite(const View& v, const WeaponGfx& g, uint32_t tint, int frame = 0) const;
     static int weaponFrame(const WeaponGfx& g, const Ship& ship);
+    void tickWeapons(float dt, const Ship& ship);  // fire frames after a shot
     void drawWeapons(const View& v, const Ship& ship, uint32_t tint = 0xFFFFFFFF) const;
     void drawTileAnims(const View& v, const Ship& ship) const;
 
