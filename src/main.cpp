@@ -4062,9 +4062,13 @@ struct ShipViewer {
             if (own ? !ship.roomCenter(ws[size_t(i)].targetRoom, wx, wy)
                     : !enemyView.roomCenter(ws[size_t(i)].targetRoom, wx, wy)) continue;
             const auto& vw = own ? view : eview;
-            // Weapons on the same room fan out a little; the weapon's number (1-based, as on the
-            // weapon bar) beside the crosshair tells them apart.
-            const int cx = int(vw.sx(wx)) + i * 3, cy = int(vw.sy(wy)) + i * 3;
+            // Centred on the room; only weapons sharing a room with an earlier marker fan out 3 px
+            // each, the weapon's number (1-based, as on the weapon bar) tells them apart.
+            int fan = 0;
+            for (int j = 0; j < i; ++j)
+                fan += !ws[size_t(j)].beam.set && ws[size_t(j)].targetRoom == ws[size_t(i)].targetRoom &&
+                       ws[size_t(j)].targetOwn == ws[size_t(i)].targetOwn;
+            const int cx = int(lroundf(vw.sx(wx))) + fan * 3, cy = int(lroundf(vw.sy(wy))) + fan * 3;
             const bool powered = ws[size_t(i)].powered;
             // The game's numbered reticle (number drawn in the art) for weapons 1-4; heal / repair bombs on
             // our ship keep the green art when there is one.
