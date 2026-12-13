@@ -70,6 +70,11 @@ bool ShipView::load(const core::Pak& pak, const data::AnimDb& anims, const data:
     // Weapons: blueprint weaponList order -> mount index.
     anims_ = &anims;
     tc_ = &tc;
+    // Artillery guns (one per <artillery> system, in systemList order) sit on the mounts after the
+    // weapon slots: Federation cruiser 4 slots + 1 gun = 5 mounts, flagship stages 4 + 4/3/2 = 8/7/6.
+    artillery_.clear();
+    for (const data::ShipSystemDef& s : bp.systems)
+        if (s.id == data::SYS_ARTILLERY) artillery_.push_back(bps.weapon(s.weapon.c_str()));
     {
         std::vector<const data::WeaponBlueprint*> ws;
         for (const std::string& n : bp.weapons) ws.push_back(bps.weapon(n.c_str()));
@@ -95,23 +100,31 @@ bool ShipView::load(const core::Pak& pak, const data::AnimDb& anims, const data:
     return true;
 }
 
+void ShipView::addWeaponGfx(const data::WeaponBlueprint* wb, int mount, int idx) {
+    if (!wb || mount < 0 || mount >= layout_.mountCount) return;
+    const data::WeaponAnim* wa = anims_->weaponAnim(wb->weaponArt.c_str());
+    const data::AnimSheet* sh = wa ? anims_->sheet(wa->sheet.c_str()) : nullptr;
+    const gfx::Texture* t = sh ? hold(sh->path.c_str()) : nullptr;
+    if (!t) return;
+    WeaponGfx g;
+    g.tex = t;
+    g.cols = gridCount(t->origW, sh->fw);
+    g.rows = gridCount(t->origH, sh->fh);
+    g.anim = *wa;
+    g.mount = layout_.mounts[mount];
+    g.idx = idx;
+    weapons_.push_back(g);
+}
+
 void ShipView::setWeapons(const std::vector<const data::WeaponBlueprint*>& ws) {
     weapons_.clear();
-    for (size_t i = 0; i < ws.size() && int(i) < layout_.mountCount; ++i) {
-        const data::WeaponBlueprint* wb = ws[i];
-        const data::WeaponAnim* wa = wb ? anims_->weaponAnim(wb->weaponArt.c_str()) : nullptr;
-        const data::AnimSheet* sh = wa ? anims_->sheet(wa->sheet.c_str()) : nullptr;
-        const gfx::Texture* t = sh ? hold(sh->path.c_str()) : nullptr;
-        if (!t) continue;
-        WeaponGfx g;
-        g.tex = t;
-        g.cols = gridCount(t->origW, sh->fw);
-        g.rows = gridCount(t->origH, sh->fh);
-        g.anim = *wa;
-        g.mount = layout_.mounts[i];
-        g.idx = int(i);
-        weapons_.push_back(g);
-    }
+    for (size_t i = 0; i < ws.size(); ++i) addWeaponGfx(ws[i], int(i), int(i));
+    // Artillery: mount weaponSlots + k (docs/mechanics/ship-rendering.md). If the layout has fewer
+    // mounts than that, the last mounts. idx -1 - k keeps them out of weaponRect (weapon bar slots).
+    const int n = int(artillery_.size());
+    int first = bp_ ? bp_->weaponSlots : 4;
+    if (first + n > layout_.mountCount) first = layout_.mountCount - n;
+    for (int k = 0; k < n; ++k) addWeaponGfx(artillery_[size_t(k)], first + k, -1 - k);
 }
 
 // Room interior art + system icon for a system definition of the ship blueprint.
@@ -438,6 +451,7 @@ void ShipView::drawGibs(const View& v) const {
 
 void ShipView::tick(float dt, const Ship& ship) {
     animClock_ += dt;
+    tickWeapons(dt, ship);
     destroyedT_ = ship.destroyed() ? destroyedT_ + dt : 0.0f;
     // Cloak fades in / out over kCloakFade s (UNVERIFIED timing, docs/mechanics/combat.md).
     const float kCloakFade = 0.5f;
@@ -603,12 +617,15 @@ void ShipView::drawHull(const View& v, float wx, float wy, uint32_t tint) const 
 // Weapon art is vertical (barrel up). rotate=true turns it 90 deg clockwise (barrel right);
 // mirror flips it across the barrel axis. mountPoint (art px) is placed on the mount (hull px).
 // UNVERIFIED: anchor/mirror conventions, see docs/mechanics/ship-rendering.md.
-plat::Sprite ShipView::weaponSprite(const View& v, const WeaponGfx& w, uint32_t tint) const {
+plat::Sprite ShipView::weaponSprite(const View& v, const WeaponGfx& w, uint32_t tint, int frame) const {
     const float k = v.scale >= 0.7f ? 2.0f : 1.0f;
     const float fu = float(w.tex->w) / w.cols, fv = float(w.tex->h) / w.rows;
     const float artW = float(w.tex->origW) / w.cols, artH = float(w.tex->origH) / w.rows;
     const float px = fu / artW * k, py = fv / artH * k;  // screen px per art px (crisp native size)
-    int col = w.anim.x, row = w.rows - 1 - w.anim.y;
+    if (frame < 0 || frame >= w.anim.length) frame = 0;
+    const int cell = w.anim.x + frame;  // frames run left to right, then wrap to the next row
+    int col = cell % w.cols, row = w.rows - 1 - (w.anim.y + cell / w.cols);
+    if (row < 0) col = w.anim.x, row = w.rows - 1 - w.anim.y;
     float mx = float(w.anim.mountX), my = float(w.anim.mountY);
     if (w.mount.mirror) mx = artW - mx;
     float sw = artW * px, sh = artH * py;  // unrotated screen size
@@ -629,9 +646,47 @@ plat::Sprite ShipView::weaponSprite(const View& v, const WeaponGfx& w, uint32_t 
     return s;
 }
 
-void ShipView::drawWeapons(const View& v, uint32_t tint) const {
+// Charge look (weaponAnim frames 0..chargedFrame, docs/mechanics/ship-rendering.md): frame 0 idle,
+// the charge walks the frames up to chargedFrame (ready). After a shot the frames chargedFrame+1..end
+// play once (kFireFrameS each, UNVERIFIED pacing), so a gun that fires as soon as it is charged
+// (artillery, autofire) still shows its ready / firing look.
+static constexpr float kFireFrameS = 0.06f;
+
+const WeaponState* ShipView::weaponState(const WeaponGfx& w, const Ship& ship) {
+    const std::vector<WeaponState>& list = w.idx >= 0 ? ship.weapons() : ship.artillery();
+    const size_t i = size_t(w.idx >= 0 ? w.idx : -1 - w.idx);
+    return i < list.size() ? &list[i] : nullptr;
+}
+
+void ShipView::tickWeapons(float dt, const Ship& ship) {
+    for (WeaponGfx& w : weapons_) {
+        const WeaponState* ws = weaponState(w, ship);
+        const bool charged = ws && ws->charged();
+        if (w.fireT >= 0.0f) {
+            w.fireT += dt;
+            if (w.fireT >= kFireFrameS * float(w.anim.length - w.anim.chargedFrame)) w.fireT = -1.0f;
+        }
+        // Charged last tick, not now, still powered: it fired (a depowered gun just loses its charge).
+        if (w.wasCharged && !charged && ws && ws->powered && w.anim.length > w.anim.chargedFrame + 1) w.fireT = 0.0f;
+        w.wasCharged = charged;
+    }
+}
+
+int ShipView::weaponFrame(const WeaponGfx& w, const Ship& ship) {
+    const WeaponState* ws = weaponState(w, ship);
+    if (!ws || w.anim.chargedFrame <= 0) return 0;
+    if (w.fireT >= 0.0f) {
+        const int f = w.anim.chargedFrame + 1 + int(w.fireT / kFireFrameS);
+        if (f < w.anim.length) return f;
+    }
+    if (ws->charged()) return w.anim.chargedFrame;
+    const int f = int(ws->chargeFrac() * float(w.anim.chargedFrame));
+    return f < w.anim.chargedFrame ? f : w.anim.chargedFrame - 1;
+}
+
+void ShipView::drawWeapons(const View& v, const Ship& ship, uint32_t tint) const {
     for (const WeaponGfx& w : weapons_) {
-        const plat::Sprite s = weaponSprite(v, w, tint);
+        const plat::Sprite s = weaponSprite(v, w, tint, weaponFrame(w, ship));
         plat::drawSprites(w.tex->handle, &s, 1, false);
     }
 }
@@ -684,7 +739,7 @@ void ShipView::draw(const View& v, gfx::QuadBatch& qb, const Ship& ship) const {
     drawHull(v, gx + layout_.imgX, gy + layout_.imgY, hullTint);
     // Deployed (powered) state, drawn over the hull. Unpowered weapons retract along `slide`
     // under the hull (UNVERIFIED distance) - handled when power exists.
-    drawWeapons(v, hullTint);
+    drawWeapons(v, ship, hullTint);
     if (ck > 0.0f) {
         const int a = int(255.0f * ck);
         drawTex(cloak_, v, gx + layout_.imgX + layout_.cloakX, gy + layout_.imgY + layout_.cloakY,

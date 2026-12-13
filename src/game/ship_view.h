@@ -112,11 +112,17 @@ private:
         int cols = 1, rows = 1;
         data::WeaponAnim anim;
         data::Mount mount;
-        int idx = 0;  // weapon index (= mount index)
+        int idx = 0;  // weapon index (= mount index); artillery gun k: -1 - k
+        bool wasCharged = false;  // render: charged at the last tick
+        float fireT = -1.0f;      // render: s since the last shot (fire frames), -1 = idle
     };
+    static const WeaponState* weaponState(const WeaponGfx& g, const Ship& ship);
+    void addWeaponGfx(const data::WeaponBlueprint* wb, int mount, int idx);
     // Screen sprite of weapon art g (shared by drawWeapons and weaponRect).
-    plat::Sprite weaponSprite(const View& v, const WeaponGfx& g, uint32_t tint) const;
-    void drawWeapons(const View& v, uint32_t tint = 0xFFFFFFFF) const;
+    plat::Sprite weaponSprite(const View& v, const WeaponGfx& g, uint32_t tint, int frame = 0) const;
+    static int weaponFrame(const WeaponGfx& g, const Ship& ship);
+    void tickWeapons(float dt, const Ship& ship);  // fire frames after a shot
+    void drawWeapons(const View& v, const Ship& ship, uint32_t tint = 0xFFFFFFFF) const;
     void drawTileAnims(const View& v, const Ship& ship) const;
 
     float gridX() const { return float(layout_.xOffset * data::kTile); }
@@ -134,6 +140,7 @@ private:
     const gfx::Texture* cloak_ = nullptr;  // img/ship/<cloakImage|img>_cloak.png
     float cloakT_ = 0.0f;                  // cloak fade 0 (visible) .. 1 (fully cloaked)
     std::vector<WeaponGfx> weapons_;
+    std::vector<const data::WeaponBlueprint*> artillery_;  // <artillery> systems' guns, systemList order
     std::vector<float> doorT_;     // per door, 0 closed .. 1 open (animated toward ship state)
     float shieldAlpha_ = 0.0f;
     bool shieldSuper_ = false;
