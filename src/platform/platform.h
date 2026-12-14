@@ -16,6 +16,9 @@ enum Button : uint32_t {
 struct InputState {
     uint32_t held = 0, pressed = 0, released = 0;
     int8_t ax = 0, ay = 0;  // analog nub, -127..127, dead zone applied
+    // Front touch screen (PS Vita), in logical screen pixels. Other platforms leave it untouched.
+    bool touchHeld = false, touchPressed = false, touchReleased = false;
+    int16_t tx = 0, ty = 0;
 };
 
 // All colors are 0xAABBGGRR (PSP native order) and PREMULTIPLIED alpha

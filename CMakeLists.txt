@@ -41,6 +41,7 @@ set(GAME_SRC
   src/game/ship_state.cpp
   src/game/ship_view.cpp
   src/ui/hybrid_input.cpp
+  src/ui/touch.cpp
   src/ui/settings.cpp
   src/ui/power_hud.cpp
   src/ui/run_ui.cpp

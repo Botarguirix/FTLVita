@@ -44,6 +44,7 @@
 #include "gfx/texture_cache.h"
 #include "gfx/button_icons.h"
 #include "ui/hybrid_input.h"
+#include "ui/touch.h"
 #include "ui/power_hud.h"
 #include "ui/settings.h"
 #include "platform/platform.h"
@@ -2118,7 +2119,10 @@ struct ShipViewer {
             }
         }
         cmds.clear();
-        input.update(in, targets, cmds);
+        plat::InputState tin = in;
+        touchCombat(tin);
+        input.update(tin, targets, cmds);
+        for (int i = 0; i < touchCmds.count; ++i) cmds.push(touchCmds.items[i].type, touchCmds.items[i].a, touchCmds.items[i].b);
         for (int i = 0; i < cmds.count; ++i) apply(cmds.items[i]);
         // L moved the D-pad to our own ship (crew / rooms / systems): a weapon being aimed is deselected.
         if (input.ownFocus()) dropWeaponAim();
@@ -2193,7 +2197,7 @@ struct ShipViewer {
         kCursorSpeed, kHintBar, kControlsHelp, kDevTextures, kDevFonts,
         kDevFire, kDevBreach, kDevDamage, kDevReset, kDevNextEnemy, kDevPrevEnemy,
         kDevSector, kDevAutoplay, kDevRestart, kDevLastStand, kNewRun, kSandbox, kOpenHangar, kDevOverlay, kSaveStations, kDevKillEnemy,
-        kOpenAchievements, kDevUnlockAll, kDevResetProfile, kMusicVolume, kSoundVolume, kMainMenu, kDifficulty, kSaveGame, kOpenStore, kCloseOptions, kDisplay, kModFont,
+        kOpenAchievements, kDevUnlockAll, kDevResetProfile, kMusicVolume, kSoundVolume, kMainMenu, kDifficulty, kSaveGame, kOpenStore, kCloseOptions, kDisplay, kModFont, kModTouch,
         kHangarShip0 = 100,  // + player ship index
         kAchievement0 = 300, // + achievement index (info only)
     };
@@ -2507,6 +2511,9 @@ struct ShipViewer {
                 snprintf(out[n - 1].note, sizeof out[n - 1].note,
                          "%d of %d%s. Left / Right: pick, X: apply. Own .ttf: ux0:data/FTLPSP/fuentes/", modFont + 1,
                          fontCount + 1, modFont != appliedFont ? " (not applied)" : "");
+                add(Item::Toggle, kModTouch, "Touch: %s", modTouch ? "On" : "Off");
+                snprintf(out[n - 1].note, sizeof out[n - 1].note, "%s",
+                         "Front touch screen: tap rooms, crew, doors, weapons, systems and menu rows.");
                 if (plat::hdAvailable()) {
                     add(Item::Toggle, kDisplay, "Display: %s", settings->hdView ? "Vita (HD)" : "PSP");
                     snprintf(out[n - 1].note, sizeof out[n - 1].note, "%s",
@@ -2665,6 +2672,11 @@ struct ShipViewer {
             case kDisplay:
                 settings->hdView = !settings->hdView;
                 settings->save();
+                break;
+            case kModTouch:
+                modTouch = !modTouch;
+                saveMods(appliedFont);
+                plat::log("mods: touch %s", modTouch ? "on" : "off");
                 break;
             case kModFont:  // Left / Right pick, X (or closing the menu) applies: some fonts take seconds to draw
                 if (dir) modFont = (modFont + dir + fontCount + 1) % (fontCount + 1);
@@ -2922,7 +2934,9 @@ struct ShipViewer {
             if (first > n - rows) first = n - rows;
         }
         int y = page == Page::Mods ? 56 : 30;  // MODS: below its title (two rows, no scrolling)
+        ui::touch::add(0, 240, plat::kScreenW, 32, nullptr, 0, plat::BTN_CIRCLE);  // the hint line: Back
         for (int i = first; i < n && i < first + rows; ++i) {
+            touchRow(items[i], x0 - 16, y - 1, plat::kScreenW - x0 - 20, rowH, i);
             lf->draw(float(x0), float(y), items[i].label, i == sel ? hi : items[i].dim ? dim : white);
             if (items[i].kind == Item::Sub)
                 lf->draw(float(x0 + lf->measure(items[i].label) + 6), float(y), ">", dim);
@@ -2966,6 +2980,18 @@ struct ShipViewer {
 
     // Pause menu like the original's: a column of buttons on the left; difficulty, AE content and the
     // current ship's achievements (RIGHT moves into them, tooltip below) on the right.
+    // A menu row as a touch zone: Choice rows change with Left (left half) / Right (right half),
+    // the others act as X.
+    void touchRow(const Item& it, int x, int y, int w, int h, int i) {
+        int* s = &pageSel[pageDepth - 1];
+        if (it.kind == Item::Choice) {
+            ui::touch::add(x, y, w / 2, h, s, i, plat::BTN_LEFT);
+            ui::touch::add(x + w / 2, y, w - w / 2, h, s, i, plat::BTN_RIGHT);
+        } else {
+            ui::touch::add(x, y, w, h, s, i);
+        }
+    }
+
     void drawPause(const Item* items, int n, int sel) {
         ui::Skin sk = runUi.skin;
         sk.qb = &batch;
@@ -2976,6 +3002,7 @@ struct ShipViewer {
         sk.window(bx - 6, 12, bw + 12, h);
         int y = 18;
         for (int i = 0; i < n; ++i) {
+            ui::touch::add(bx, y, bw, bh, &pageSel[pageDepth - 1], i);
             sk.button(bx, y, bw, bh, items[i].label, i == sel && pauseFocus == 0 ? 1 : 0);
             y += bh + gap + (i == 0 ? 6 : 0);  // CONTINUE stands apart, like the original
         }
@@ -3078,8 +3105,10 @@ struct ShipViewer {
         };
         brownPanel(x + 6, py, pw, ph);
         brownPanel(x + 12 + pw, py, pw, ph);
+        ui::touch::add(0, 240, plat::kScreenW, 32, nullptr, 0, plat::BTN_CIRCLE);  // the hint line: Close
         auto row = [&](int i, int rx, int ry) {
             if (i >= n) return;
+            touchRow(items[i], rx - 4, ry - 2, pw - 8, 18, i);
             const bool on = i == sel;
             if (on) {
                 batch.rect(rx - 4, ry - 1, pw - 8, 15, rgba(255, 216, 70, 60));
@@ -3100,6 +3129,9 @@ struct ShipViewer {
         for (int i = audio0; i < audio0 + 2 && i < n; ++i) {
             const int ry = ay + 8 + (i - audio0) * 20;
             const bool on = i == sel;
+            ui::touch::add(ax, ry - 3, 120, 20, &pageSel[pageDepth - 1], i);  // label: select
+            ui::touch::add(ax + 110, ry - 3, 60, 20, &pageSel[pageDepth - 1], i, plat::BTN_LEFT);  // slider halves: -/+
+            ui::touch::add(ax + 170, ry - 3, 70, 20, &pageSel[pageDepth - 1], i, plat::BTN_RIGHT);
             sk.body->draw(float(ax + 10), float(ry), items[i].label, on ? kSel : kText);
             const int v = items[i].id == kMusicVolume ? settings->musicVolume : settings->soundVolume;
             sk.slider(ax + 110, ry + 3, 120, v, 10, on);
@@ -3154,6 +3186,7 @@ struct ShipViewer {
         batch.rect(0, 256, plat::kScreenW, 16, rgba(0, 0, 0, 220));
         batch.flush();
         icons->drawRich(*small, 160, 256, "{UPDOWN} Scroll   {O} Back", dim);
+        ui::touch::add(0, 0, plat::kScreenW, plat::kScreenH, nullptr, 0, plat::BTN_CIRCLE);  // tap: back
     }
 
     // ---- Combat HUD ----
@@ -4036,6 +4069,31 @@ struct ShipViewer {
     }
     static constexpr int kWeaponNameW = 48;  // weapon slot text width (51 px slot, text at +2)
 
+    // Touch in combat (PS Vita front panel). A tap on a weapon slot = its R + face button; on a system
+    // column's icon = power +, on its bars = power -; anywhere else the cursor jumps there and the tap
+    // is X (move crew / select / doors / target / jump, docs/controls.md).
+    ui::CommandQueue touchCmds;
+    void touchCombat(plat::InputState& tin) {
+        touchCmds.clear();
+        if (!tin.touchPressed || !ok) return;
+        const int tx = tin.tx, ty = tin.ty;
+        const auto& ws = sim.weapons();
+        if (ty >= 222 && ty < 254 && tx >= 268)
+            for (int i = 0; i < int(ws.size()) && i < 4; ++i)
+                if (tx < 268 + i * 52 + 51 && tx >= 268 + i * 52) {
+                    touchCmds.push(ui::Cmd::ToggleWeapon, i);
+                    return;
+                }
+        bool icon = false;
+        const data::SystemId sys = power.hit(sim, tx, ty, &icon);
+        if (sys != data::SYS_COUNT) {
+            touchCmds.push(icon ? ui::Cmd::PowerUp : ui::Cmd::PowerDown, int(sys));
+            return;
+        }
+        input.setCursor(float(tx), float(ty));
+        tin.pressed |= plat::BTN_CROSS;
+    }
+
     void drawWeaponBar() {
         const auto& ws = sim.weapons();
         if (ws.empty()) return;
@@ -4353,6 +4411,15 @@ struct ShipViewer {
     // credits or stats screens (they draw no menu).
     int modFont = 0, fontCount = 0;                       // 0 = the game's fonts; 1.. = fontPaths
     int appliedFont = 0;                                  // what is drawn now
+    bool modTouch = true;                                 // front touch screen on (PS Vita)
+    void saveMods(int font) const {  // mods.ini: font=N (0 = original), touch=0/1
+        char p[256];
+        snprintf(p, sizeof p, "%smods.ini", plat::dataDir());
+        if (FILE* f = fopen(p, "w")) {
+            fprintf(f, "font=%d\ntouch=%d\n", font, modTouch ? 1 : 0);
+            fclose(f);
+        }
+    }
     void applyModFont() {
         if (applyFont && modFont != appliedFont) applyFont(modFont);
         appliedFont = modFont;
@@ -4418,6 +4485,7 @@ struct ShipViewer {
             char path[64];
             const char* st = !titleEnabled(b) ? "off" : (b == titleSel && !menuOpen) ? "select2" : "on";
             snprintf(path, sizeof path, "img/main_menus/%s_%s.png", titleArt(b), st);
+            if (!menuOpen && titleEnabled(b)) ui::touch::add(x, y, 140, 20, &titleSel, b);
             if (const gfx::Texture* t = cache.get(path)) {
                 plat::Sprite sp{float(x), float(y), float(t->w), float(t->h), 0, 0, float(t->w), float(t->h), 0xFFFFFFFF};
                 plat::drawSprites(t->handle, &sp, 1, false);
@@ -4875,12 +4943,7 @@ int main(int, char**) {
             for (const Slot& s : slots)
                 if (!ttf || !s.f->loadTtf(*fontPak, s.name, ttf, int(size))) s.f->load(*fontPak, s.name);
             free(ttf);
-            char p[256];
-            snprintf(p, sizeof p, "%smods.ini", plat::dataDir());
-            if (FILE* f = fopen(p, "w")) {
-                fprintf(f, "font=%d\n", idx);
-                fclose(f);
-            }
+            sv.saveMods(idx);
             plat::log("mods: font %d (%s), %u ms", idx, idx > 0 ? fontPaths[idx - 1] : "original",
                       unsigned((plat::timeUs() - t0) / 1000));
         };
@@ -4891,6 +4954,7 @@ int main(int, char**) {
             char line[64];
             while (fgets(line, sizeof line, f))
                 if (!strncmp(line, "font=", 5)) idx = atoi(line + 5);
+                else if (!strncmp(line, "touch=", 6)) sv.modTouch = atoi(line + 6) != 0;
             fclose(f);
         }
         if (idx < 0 || idx > sv.fontCount) idx = 0;  // that file is gone: the original
@@ -5042,10 +5106,13 @@ int main(int, char**) {
             fv.update(pak);
             fv.draw();
         } else {
+            if (!sv.modTouch) in.touchPressed = in.touchHeld = in.touchReleased = false;  // MODS > Touch: Off
+            ui::touch::apply(in);  // a tap on last frame's menu / dialog rows
             sv.in = in;
             sv.fps = fps;
             sv.update();
             if (!sv.menuOpen && sv.modFont != sv.appliedFont) sv.applyModFont();  // MODS closed with a new font picked
+            ui::touch::clear();
             sv.draw();
             core::mem::setScene(sv.memScene());
         }

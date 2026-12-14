@@ -1,3 +1,4 @@
+#include "ui/touch.h"
 #include "ui/run_ui.h"
 
 #include <math.h>
@@ -544,6 +545,12 @@ void RunUi::drawMap(const game::Run& run, gfx::QuadBatch& qb, const game::Ship& 
     auto tex = [&](const char* n) -> const gfx::Texture* { return tc ? tc->get(n) : nullptr; };
     const auto& bs = run.beacons();
     const game::Beacon& cur = bs[size_t(run.current())];
+    // Touch: a reachable beacon is selected by the first tap and jumped to by a second one.
+    touch::add(0, 252, plat::kScreenW, 20, nullptr, 0, plat::BTN_CIRCLE);  // the hint line: close
+    for (int i = 0; i < int(bs.size()); ++i)
+        if (run.reachable(i))
+            touch::add(int(mx(bs[size_t(i)].x)) - 12, int(my(bs[size_t(i)].y)) - 12, 24, 24, &mapSel_, i,
+                       i == mapSel_ ? plat::BTN_CROSS : 0);
     const float vl = float(kViewX), vt = float(kViewY), vr = float(kViewX + kViewW), vb = float(kViewY + kViewH);
     const uint32_t edge = rgba(226, 240, 228), teal = rgba(91, 141, 148);
 
@@ -1177,6 +1184,7 @@ void RunUi::drawEvent(const game::Run& run, gfx::QuadBatch& qb) const {
     int cy = cyTop;
     for (int i = 0; i < int(cs.size()) && i < 8; ++i) {
         const game::Run::ChoiceView& c = cs[size_t(i)];
+        touch::add(x, cy - 1, w, choiceLines[i] * lh + previewH[i] + 3, &sel_, i);
         bool s = i == sel_;
         uint32_t col = c.disabled ? (s ? rgba(170, 150, 110) : rgba(110, 110, 120))
                      : s ? rgba(255, 210, 60) : c.blue ? rgba(110, 190, 255) : rgba(225, 225, 230);

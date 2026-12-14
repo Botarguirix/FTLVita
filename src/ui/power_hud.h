@@ -44,6 +44,8 @@ public:
     // the power columns and the weapon bar, or above the weapon bar if the columns need the room.
     // The pilot / engines pull-out (FTL_pullout.png at 0.5, flipped) sits above the button: kFtlPullH px.
     static constexpr int kFtlW = 49, kFtlH = 28, kFtlPullH = 24;
+    // Touch: the system column under (x, y), or SYS_COUNT for none; `icon` = on its icon (else its bars).
+    data::SystemId hit(const game::Ship& ship, int x, int y, bool* icon) const;
     int ftlX() const { return ftlX_; }
     int ftlY() const { return ftlY_; }
     bool ftlBeside() const { return ftlBeside_; }

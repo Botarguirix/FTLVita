@@ -19,7 +19,17 @@ se mantiene en [LICENSE](LICENSE). Lo que añade este fork es la capa de platafo
   - **Font**: la fuente original o cualquiera de las 15 incluidas (Izquierda/Derecha elige, X aplica). El juego
     conserva los anchos y alturas de la fuente original, así que ningún texto se mueve de sitio. Los caracteres que
     una fuente no tiene se dibujan con la original. Puedes añadir tus propias `.ttf` en `ux0:data/FTLPSP/fuentes/`.
+  - **Touch**: activa o desactiva la pantalla táctil.
   - **Display**: la misma opción de vista de arriba.
+- **Pantalla táctil** (se puede apagar en MODS):
+  - En combate, tocar una sala, un tripulante, una puerta, una sala enemiga o el botón de salto equivale a poner el
+    cursor encima y pulsar X: mover o elegir tripulación, abrir o cerrar puertas, apuntar y saltar.
+  - Tocar un arma la activa (como R + botón). En los sistemas, tocar el icono sube un punto de energía y tocar sus
+    barras lo baja.
+  - Menús: tocar una opción del título, la pausa, Opciones, MODS o un evento la elige. En las opciones con
+    < >, la mitad izquierda resta y la derecha suma. Tocar la línea de ayuda de abajo cierra.
+  - Mapa: el primer toque en una baliza la selecciona y el segundo salta.
+  - Aún sin táctil: tienda, pantalla de la nave, hangar y fin de partida (se usan con los botones).
 
 ### Fuentes incluidas
 

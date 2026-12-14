@@ -233,6 +233,20 @@ void PowerHud::layout(const game::Ship& ship) {
     top_ = kBaseY - kIcon - 12 * (kBarH + kBarGap);
 }
 
+data::SystemId PowerHud::hit(const game::Ship& ship, int x, int y, bool* icon) const {
+    for (int c = 0; c < count_; ++c) {
+        const game::SystemState* s = ship.system(cols_[c].id);
+        if (!s) continue;
+        const int x0 = cols_[c].x - 2, x1 = cols_[c].x + kIcon + 2;  // the column, its hover box
+        const int top = kBaseY - kIcon - s->capacity * (kBarH + kBarGap) - 2;
+        if (x >= x0 && x < x1 && y >= top && y <= kBaseY + 1) {
+            if (icon) *icon = y >= kBaseY - kIcon;
+            return cols_[c].id;
+        }
+    }
+    return data::SYS_COUNT;
+}
+
 void PowerHud::draw(const game::Ship& ship, gfx::TextureCache& tc, gfx::QuadBatch& qb, const gfx::Font* font,
                     int hoverSys, int teleLit) const {
     const uint32_t on = rgba(110, 230, 90), off = rgba(40, 46, 52), dmg = rgba(230, 70, 60), rim = rgba(0, 0, 0, 200),

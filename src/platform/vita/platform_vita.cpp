@@ -183,6 +183,7 @@ bool init() {
     SceAppUtilBootParam bp{};
     sceAppUtilInit(&ip, &bp);
     sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG_WIDE);
+    sceTouchSetSamplingState(SCE_TOUCH_PORT_FRONT, SCE_TOUCH_SAMPLING_STATE_START);
 
     vglInitExtended(0, kDisplayW, kDisplayH, 8 * 1024 * 1024, SCE_GXM_MULTISAMPLE_NONE);
     vglWaitVblankStart(GL_TRUE);
@@ -250,6 +251,32 @@ void pollInput(InputState& in) {
     g_prevHeld = b;
     in.ax = axis(pad.lx);
     in.ay = axis(pad.ly);
+    // Front panel: 1920x1088 units over the 960x544 screen, 4 units per logical pixel. Test runs:
+    // FTLPSP_TOUCH="frame:x:y,..." taps (pressed that frame, released the next).
+    SceTouchData td{};
+    bool down = sceTouchPeek(SCE_TOUCH_PORT_FRONT, &td, 1) > 0 && td.reportNum > 0;
+    int x = down ? td.report[0].x / 4 : in.tx, y = down ? td.report[0].y / 4 : in.ty;
+    static const char* tscript = getenv("FTLPSP_TOUCH");
+    for (const char* p = tscript; p && *p;) {
+        char* end;
+        const long f = strtol(p, &end, 10);
+        if (*end != ':') break;
+        const long px = strtol(end + 1, &end, 10);
+        if (*end != ':') break;
+        const long py = strtol(end + 1, &end, 10);
+        if (f == g_frames) {
+            down = true;
+            x = int(px);
+            y = int(py);
+        }
+        if (*end != ',') break;
+        p = end + 1;
+    }
+    in.touchPressed = down && !in.touchHeld;
+    in.touchReleased = !down && in.touchHeld;
+    in.touchHeld = down;
+    in.tx = int16_t(x < 0 ? 0 : x >= kScreenW ? kScreenW - 1 : x);
+    in.ty = int16_t(y < 0 ? 0 : y >= kScreenH ? kScreenH - 1 : y);
 }
 
 uint64_t timeUs() { return sceKernelGetProcessTimeWide(); }
