@@ -29,7 +29,7 @@ se mantiene en [LICENSE](LICENSE). Lo que añade este fork es la capa de platafo
   - Menús: tocar una opción del título, la pausa, Opciones, MODS o un evento la elige. En las opciones con
     < >, la mitad izquierda resta y la derecha suma. Tocar la línea de ayuda de abajo cierra.
   - Mapa: el primer toque en una baliza la selecciona y el segundo salta.
-  - Aún sin táctil: tienda, pantalla de la nave, hangar y fin de partida (se usan con los botones).
+  - Tienda, pantalla de la nave, hangar y fin de partida: el primer toque selecciona la fila y el segundo la activa.
 
 ### Fuentes incluidas
 
@@ -39,17 +39,50 @@ Share Tech Mono, Silkscreen, Tiny5, VT323 y Workbench, todas con la licencia
 [`res/fuentes/LICENCIAS.md`](res/fuentes/LICENCIAS.md) y el texto de cada licencia en `res/fuentes/licencias/`
 (también dentro del VPK). Se dibujan con [stb_truetype](https://github.com/nothings/stb) (dominio público).
 
-### Instalación
+### Guía de instalación
 
-1. Convierte tu `ftl.dat` con el conversor de Python añadiendo `--hd` (las copias en alta resolución de la vista Vita):
-   `python tools/convert.py --ftl-dat <ruta a ftl.dat> --out FTLPSP.PAK --audio-rate 44100 --hd` (unos 360 MB).
-   Sin `--hd` (o con la [página del conversor](https://monk1mmmmm.github.io/ftl-psp/)) solo funciona la vista PSP.
-   Necesitas `FTLPSP.PAK` y el ejecutable del juego del que salió (`FTLGame.exe` en Windows).
-2. Copia los dos a `ux0:data/FTLPSP/` en la Vita.
-3. Instala `FTLVita.vpk` con VitaShell. Hace falta `ur0:data/libshacccg.suprx` (el compilador de shaders que usan
-   todos los juegos con vitaGL).
+**Qué necesitas**
 
-Las partidas se guardan en `ux0:data/FTLPSP/SAVEDATA/` y el registro en `ux0:data/FTLPSP/log.txt`.
+- Una PS Vita (u PS TV) con HENkaku/Ensō y VitaShell. Probado en una PCH-1101, firmware 3.65.
+- `ur0:data/libshacccg.suprx` (el compilador de shaders que usan todos los juegos con vitaGL). Si no lo tienes,
+  instálalo con el [ShaderCompiler / "PSVita shader compiler" habitual de la escena](https://vitasdk.org) antes de seguir.
+- Tu propia copia de **FTL: Faster Than Light 1.6.x** (Steam, con Advanced Edition) en el PC, y unos 400 MB libres en `ux0:`.
+- Python 3.10+ con Pillow en el PC (para el conversor).
+
+**Pasos**
+
+1. **Convierte los datos** en el PC, desde la carpeta de este repositorio:
+   ```
+   python tools/convert.py --ftl-dat "<ruta a ftl.dat>" --out FTLPSP.PAK --audio-rate 44100 --hd
+   ```
+   Tarda unos minutos y genera `FTLPSP.PAK` (unos 360 MB). `--hd` añade las copias en alta resolución para la vista
+   **Vita (HD)**; sin él solo funciona la vista PSP (la [página del conversor](https://monk1mmmmm.github.io/ftl-psp/)
+   tampoco las genera).
+2. **Copia los datos** a la Vita (por USB con VitaShell o por FTP) en la carpeta `ux0:data/FTLPSP/`:
+   - `FTLPSP.PAK`
+   - el ejecutable del juego del que salió el PAK (`FTLGame.exe` en Windows), con ese mismo nombre. El juego comprueba
+     al arrancar que es el mismo y no arranca sin él.
+3. **Instala `FTLVita.vpk`** con VitaShell (selecciónalo y pulsa X → *Install*). Lo descargas de las releases del
+   repositorio o lo compilas (siguiente sección).
+4. Abre **FTL Vita** desde la pantalla de inicio. La primera carga tarda unos 7 s.
+
+**Después**
+
+- **Select + Start** abre el menú MODS (fuente, táctil y vista). **Options → Display** cambia entre Vita (HD) y PSP; se
+  aplica al reiniciar.
+- Al nombrar la nave o a un tripulante en el hangar se abre el teclado del sistema (solo caracteres ASCII).
+- **Salir:** *Quit* en el título cierra la aplicación; el botón PS también.
+- Las partidas están en `ux0:data/FTLPSP/SAVEDATA/` y el registro en `ux0:data/FTLPSP/log.txt` (envíalo si algo falla).
+- Tus propias fuentes `.ttf` van en `ux0:data/FTLPSP/fuentes/` y aparecen en MODS → Font.
+
+**Si algo falla**
+
+| Síntoma | Causa probable |
+|---|---|
+| Se cierra al abrir sin mensaje | Falta `libshacccg.suprx` en `ur0:data/` |
+| Pantalla de error sobre el ejecutable | `FTLGame.exe` falta en `ux0:data/FTLPSP/` o no es el que se usó para convertir |
+| La vista Vita (HD) se ve como la de PSP | El PAK se convirtió sin `--hd` |
+| Pausas de 1 s al cargar una partida | Normal por ahora (lectura del PAK en el hilo principal) |
 
 ### Compilar para la Vita
 
