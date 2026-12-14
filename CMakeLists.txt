@@ -108,6 +108,21 @@ elseif(VITASDK)
     SceDisplay_stub SceCtrl_stub SceTouch_stub SceAudio_stub SceAppMgr_stub SceIofilemgr_stub
     pthread)
   target_link_options(ftlpsp_vita PRIVATE -Wl,--gc-sections)
+  # vita-elf-create appends its import tables (~3.5 KB, more with more imports) right after the code
+  # segment. The default script starts the data segment at the next 64 KB boundary, so a build whose
+  # code ends within that distance of the boundary gets them written over its data and the tool
+  # crashes (0xC0000374). Same script, with at least 16 KB of room before the data segment.
+  execute_process(COMMAND ${CMAKE_LINKER} --verbose OUTPUT_VARIABLE VITA_LD_VERBOSE)
+  string(REGEX MATCH "=+\n(.*)\n=+" _ "${VITA_LD_VERBOSE}")
+  set(VITA_LD "${CMAKE_MATCH_1}")
+  string(REPLACE "DATA_SEGMENT_ALIGN (0x10000, 0x10000)" "ALIGN(. + 0x4000, 0x10000)" VITA_LD "${VITA_LD}")
+  string(REPLACE ". = DATA_SEGMENT_RELRO_END (0, .);" "" VITA_LD "${VITA_LD}")
+  string(REPLACE ". = DATA_SEGMENT_END (.);" "" VITA_LD "${VITA_LD}")
+  if(NOT VITA_LD MATCHES "ALIGN\\(\\. \\+ 0x4000")
+    message(FATAL_ERROR "vita link script: DATA_SEGMENT_ALIGN not found in the default script")
+  endif()
+  file(WRITE ${CMAKE_BINARY_DIR}/vita_gap.ld "${VITA_LD}")
+  target_link_options(ftlpsp_vita PRIVATE -Wl,-T,${CMAKE_BINARY_DIR}/vita_gap.ld)
   vita_create_self(eboot.bin ftlpsp_vita UNSAFE)
   # MODS > Font: the 15 OFL fonts of res/fuentes/ (licences in res/fuentes/licencias/) as app0:fuentes/.
   file(GLOB VITA_FONTS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/res/fuentes/*.ttf)

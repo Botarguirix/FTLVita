@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <string>
 
+#include "ui/touch.h"
 #include "ui/run_ui.h"
 
 namespace ui {
@@ -214,6 +215,14 @@ void RunUi::drawStore(const game::Run& run, gfx::QuadBatch& qb, const game::Ship
     const int nb = storeBoxes(run, ship, storeTab_, boxes);
     const int sel = sel_ < nb ? sel_ : nb - 1;
     const Box* selBox = sel >= 0 ? &boxes[sel] : nullptr;
+    // Touch: a box is selected by the first tap (its card shows) and bought / sold by a second one;
+    // the BUY / SELL / PAGE tabs switch; the hint line leaves.
+    touch::add(0, kHintY - 2, plat::kScreenW, plat::kScreenH - kHintY + 2, nullptr, 0, plat::BTN_CIRCLE);
+    touch::add(ox(8), oy(4), ox(150) - ox(8), 18, &storeTab_, 0, 0);
+    touch::add(ox(150), oy(4), ox(342) - ox(150), 18, &storeTab_, 2, 0);
+    if (!sell && tabCount(run) == 3)
+        for (int p = 0; p < 2; ++p) touch::add(ox(601) - 4 - (2 - p) * 44, oy(42) - 13, 48, 13, &storeTab_, p, 0);
+    for (int i = 0; i < nb; ++i) touch::add(boxes[i].x, boxes[i].y, boxes[i].w, boxes[i].h, &sel_, i, i == sel ? plat::BTN_CROSS : 0);
     auto isSel = [&](SB k, int idx) { return selBox && selBox->kind == k && selBox->idx == idx; };
     auto txt = [&](const char* id, const char* fb) { return run.uiText(id, fb); };
     const uint32_t dark = rgba(40, 44, 48), num = rgba(245, 245, 245), red = rgba(255, 110, 100);

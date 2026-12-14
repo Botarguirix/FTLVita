@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "data/text_db.h"
+#include "ui/touch.h"
 #include "ui/run_ui.h"
 
 namespace ui {
@@ -523,6 +524,17 @@ void RunUi::drawShip(const game::Run& run, gfx::QuadBatch& qb, const game::Ship&
     }
     ShipCell cells[kMaxShipCells];
     const int n = shipCells(run, cells);
+    // Touch: the other tabs (as L / R), the hint lines (close: O), a cell selected by the first tap and
+    // used (X) by a second one. Dialogs over the screen keep the buttons.
+    if (renameCrew_ < 0 && dismissAsk_ < 0) {
+        touch::add(kRX, kHintY - 2, kRW + 4, plat::kScreenH - kHintY + 2, nullptr, 0, plat::BTN_CIRCLE);
+        for (int t = 0; t < 3; ++t)
+            if (t != shipTab_)
+                touch::add(kWX + kTabX[t], kWY, 46, 24, nullptr, 0, t == (shipTab_ + 1) % 3 ? plat::BTN_R : plat::BTN_L);
+        const int sel = shipSel_[shipTab_];
+        for (int i = 0; i < n; ++i)
+            touch::add(cells[i].x, cells[i].y, cells[i].w, cells[i].h, &shipSel_[shipTab_], i, i == sel ? plat::BTN_CROSS : 0);
+    }
     if (shipTab_ == 0) drawShipUpgrades(run, ship, cells, n);
     else if (shipTab_ == 1) drawShipCrew(run, ship, cells, n);
     else drawShipEquipment(run, ship, cells, n);

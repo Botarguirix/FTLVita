@@ -1,3 +1,4 @@
+#include "ui/touch.h"
 #include "ui/hangar.h"
 
 #include <math.h>
@@ -962,6 +963,18 @@ void Hangar::draw() {
     }
     layoutWidgets();
     if (!r_[focus_].on) focus_ = wStart;
+    // Touch: first tap focuses a control, a second one presses it (X); the hint line is Back (O).
+    if (grid_) {
+        const int wx = 8, wy = 4, ww = 464, cw = 82, ch = 52, gx = 8, x0 = wx + (ww - (5 * cw + 4 * gx)) / 2, y0 = wy + 28;
+        for (int t = 0; t < 3; ++t) touch::add(wx + 200 + t * 72, wy + 3, 66, 15, &gridType_, t, 0);
+        for (int f = 0; f < game::Profile::familyCount() && f < 10; ++f)
+            touch::add(x0 + (f % 5) * (cw + gx), y0 + (f / 5) * (ch + 20), cw, ch + 18, &gridSel_, f, f == gridSel_ ? plat::BTN_CROSS : 0);
+        touch::add(0, 256, plat::kScreenW, 16, nullptr, 0, plat::BTN_CIRCLE);
+    } else if (renameTarget_ == -2) {
+        for (int i = 0; i < kWidgets; ++i)
+            if (r_[i].on) touch::add(r_[i].x, r_[i].y, r_[i].w, r_[i].h, &focus_, i, i == focus_ ? plat::BTN_CROSS : 0);
+        touch::add(0, plat::kScreenH - 14, plat::kScreenW, 14, nullptr, 0, plat::BTN_CIRCLE);
+    }
     drawPreview();
     drawSystems();
     drawLeft();

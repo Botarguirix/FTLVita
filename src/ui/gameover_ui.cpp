@@ -4,6 +4,7 @@
 // (no QUIT after a victory). docs/mechanics/score.md.
 #include <stdio.h>
 
+#include "ui/touch.h"
 #include "ui/run_ui.h"
 
 namespace ui {
@@ -100,6 +101,7 @@ void RunUi::drawGameOver(const game::Run& run, gfx::QuadBatch& qb) const {
         const Slot& sl = kSlots[i];
         const int x0 = sx(float(sl.x0)), y0 = sy(float(sl.y0)), x1 = sx(float(sl.x1)), y1 = sy(float(sl.y1));
         const bool on = i == endSel_;
+        touch::add(x0, y0, x1 - x0, y1 - y0, &endSel_, i, on ? plat::BTN_CROSS : 0);  // touch: select, then press
         if (on) {  // yellow outline around the dark slot
             const uint32_t c = col::kSel;
             qb.rect(x0 - 1, y0 - 1, x1 - x0 + 2, 1, c);
