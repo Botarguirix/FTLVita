@@ -104,6 +104,73 @@ static int16_t* resample(const int16_t* in, int frames, int ch, int inRate, int 
     return out;
 }
 
+/* Music without decoding the whole track first (a 5 minute stereo track is 56 MB of PCM, too much for the
+ * Vita's heap): decodes block by block into IMA ADPCM. Only when the file already has the output rate;
+ * returns 0 when it does not apply (the caller then takes the whole-file path), <0 on error. */
+static int convertMusicStream(const uint8_t* in, int len, int outRate, uint8_t** out) {
+    int err = 0, b, c;
+    stb_vorbis* v = stb_vorbis_open_memory(in, len, &err, NULL);
+    stb_vorbis_info info;
+    unsigned total;
+    int16_t* blk;
+    uint8_t* buf;
+    size_t size;
+    const int cb = imaChannelBytes(FA_BLOCK_FRAMES), bb = cb * 2;
+    if (!v) return -1;
+    info = stb_vorbis_get_info(v);
+    if (outRate <= 0 || (int)info.sample_rate != outRate || info.channels < 1 || info.channels > 2) {
+        stb_vorbis_close(v);
+        return 0;
+    }
+    total = stb_vorbis_stream_length_in_samples(v);
+    if (!total) {
+        stb_vorbis_close(v);
+        return 0;
+    }
+    {
+        const int blocks = (int)((total + FA_BLOCK_FRAMES - 1) / FA_BLOCK_FRAMES);
+        size = 32 + (size_t)blocks * bb;
+    }
+    buf = (uint8_t*)calloc(1, size);
+    blk = (int16_t*)malloc((size_t)FA_BLOCK_FRAMES * 2 * sizeof(int16_t));
+    if (!buf || !blk) {
+        free(buf);
+        free(blk);
+        stb_vorbis_close(v);
+        return -2;
+    }
+    memcpy(buf, "FSND", 4);
+    buf[4] = 1;
+    buf[6] = 1;
+    buf[7] = 2;
+    wr32(buf + 8, (uint32_t)outRate);
+    wr32(buf + 12, total);
+    wr32(buf + 16, FA_BLOCK_FRAMES);
+    wr32(buf + 20, (uint32_t)bb);
+    wr32(buf + 24, 32);
+    for (b = 0; (unsigned)b * FA_BLOCK_FRAMES < total; ++b) {
+        const unsigned f0 = (unsigned)b * FA_BLOCK_FRAMES;
+        const int want = total - f0 < FA_BLOCK_FRAMES ? (int)(total - f0) : FA_BLOCK_FRAMES;
+        int got = 0;
+        while (got < want) {
+            const int n = stb_vorbis_get_samples_short_interleaved(v, 2, blk + got * 2, (want - got) * 2);
+            if (n <= 0) break;
+            got += n;
+        }
+        if (got < want) { /* the stream ended early: the rest is silence, as the whole-file path would not pad */
+            free(buf);
+            free(blk);
+            stb_vorbis_close(v);
+            return 0;
+        }
+        for (c = 0; c < 2; ++c) imaEncodeChannel(blk + c, want, 2, FA_BLOCK_FRAMES, buf + 32 + (size_t)b * bb + c * cb);
+    }
+    free(blk);
+    stb_vorbis_close(v);
+    *out = buf;
+    return (int)size;
+}
+
 /* Converts one file. mode 0: sound effect (mono PCM16), mode 1: music (stereo IMA ADPCM),
  * mode 2: stereo PCM16 (the XMB hover music clip, tools/pbp_art.py).
  * Returns the payload size (>0) and sets *out (free with fa_free), or <0 on error. */
@@ -113,6 +180,10 @@ FA_API int fa_convert(const uint8_t* in, int len, int isWav, int outRate, int mo
     uint8_t* buf;
     size_t size;
     *out = NULL;
+    if (!isWav && mode == 1) {
+        const int r = convertMusicStream(in, len, outRate, out);
+        if (r != 0) return r;
+    }
     frames = isWav ? decodeWav(in, len, &pcm, &ch, &rate) : stb_vorbis_decode_memory(in, len, &ch, &rate, &pcm);
     if (frames <= 0 || !pcm || ch < 1 || ch > 2 || rate <= 0) {
         free(pcm);

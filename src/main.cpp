@@ -49,6 +49,9 @@
 #include "ui/settings.h"
 #include "platform/platform.h"
 #include "core/memstat.h"
+#ifdef __vita__
+#include "convert/convert_run.h"
+#endif
 
 namespace {
 
@@ -4839,6 +4842,99 @@ bool ownerCheck(const core::Pak& pak) {
     return false;
 }
 
+#ifdef __vita__
+// First launch on the Vita: no FTLPSP.PAK yet. If the user's own ftl.dat and game executable are in the data
+// folder, build the PAK here (src/convert, a C++ port of tools/convert.py) with a progress screen.
+bool fileExists(const char* path) {
+    FILE* f = fopen(path, "rb");
+    if (f) fclose(f);
+    return f != nullptr;
+}
+
+void convertScreen(const char* title, const char* line1, const char* line2, float frac, uint64_t elapsedUs, bool bar) {
+    gfx::QuadBatch& b = g_fatalBatch;
+    plat::beginFrame(rgba(0, 0, 0));
+    b.clear();
+    gfx::debugText(b, 16, 16, title, rgba(255, 255, 255), 2);
+    gfx::debugText(b, 16, 60, line1, rgba(220, 220, 220), 1);
+    if (line2) gfx::debugText(b, 16, 78, line2, rgba(160, 160, 160), 1);
+    if (bar) {
+        b.rect(16, 120, 448, 14, rgba(60, 60, 60));
+        b.rect(16, 120, int(448 * frac), 14, rgba(240, 200, 60));
+        const unsigned s = unsigned(elapsedUs / 1000000);
+        gfx::debugTextf(b, 16, 146, rgba(200, 200, 200), 1, "%d%%   time %u:%02u", int(frac * 100), s / 60, s % 60);
+    }
+    gfx::debugText(b, 16, 220, "DO NOT CLOSE THE APP. THIS HAPPENS ONLY ONCE.", rgba(240, 200, 60), 1);
+    b.flush();
+    plat::endFrame();
+}
+
+bool firstRunConvert(const char* dir) {
+    char dat[256], exe[256], out[256], part[256];
+    snprintf(dat, sizeof dat, "%sftl.dat", dir);
+    const char* exeNames[] = {"FTLGame.exe", "FTL", "FTL.exe"};
+    exe[0] = 0;
+    for (const char* n : exeNames) {
+        snprintf(exe, sizeof exe, "%s%s", dir, n);
+        if (fileExists(exe)) break;
+        exe[0] = 0;
+    }
+    snprintf(out, sizeof out, "%sFTLPSP.PAK", dir);
+    snprintf(part, sizeof part, "%sFTLPSP.PAK.part", dir);
+    if (!fileExists(dat) || !exe[0]) {
+        fatalScreen("FIRST RUN: GAME FILES NEEDED.\n\nCopy these 2 files from your PC\n(Steam: FTL Faster Than Light)\nto ux0:data/FTLPSP/\n\n  ftl.dat\n  FTLGame.exe\n\nThen open the app again.");
+        return false;
+    }
+    const uint64_t t0 = plat::timeUs();
+    uint64_t lastDraw = 0;
+    conv::Options o;
+    o.datPath = dat;
+    o.exePath = exe;
+    o.outPath = part;
+    o.hd = true;
+    o.audioRate = 44100;
+    {  // debug: a glob in convert_only.txt limits the run (e.g. audio/music/bp_MUS_TitleScreen.ogg)
+        char onlyPath[256], only[200] = {0};
+        snprintf(onlyPath, sizeof onlyPath, "%sconvert_only.txt", dir);
+        if (FILE* f = fopen(onlyPath, "rb")) {
+            size_t n = fread(only, 1, sizeof only - 1, f);
+            fclose(f);
+            while (n && (only[n - 1] == '\n' || only[n - 1] == '\r' || only[n - 1] == ' ')) only[--n] = 0;
+            o.only = only;
+        }
+    }
+    o.progress = [&](const char* stage, int done, int total) {
+        const uint64_t now = plat::timeUs();
+        if (now - lastDraw < 120000 && done != 0) return true;
+        lastDraw = now;
+        // images dominate the time, then audio
+        float base = 0, span = 0.04f;
+        const char* label = "Reading data and fonts";
+        if (!strcmp(stage, "images")) { base = 0.33f; span = 0.66f; label = "Converting images"; }
+        else if (!strcmp(stage, "audio")) { base = 0.04f; span = 0.29f; label = "Converting audio"; }
+        else if (!strcmp(stage, "write")) { base = 0.99f; span = 0.01f; label = "Finishing"; }
+        char l2[64];
+        snprintf(l2, sizeof l2, "%s: %d / %d", label, done, total);
+        convertScreen("PREPARING GAME FILES", "Building FTLPSP.PAK from your ftl.dat", l2, base + span * (total ? float(done) / total : 0.f), now - t0, true);
+        return true;
+    };
+    plat::log("convert: start");
+    const conv::Result r = conv::run(o);
+    plat::log("convert: ok=%d entries=%u bytes=%llu errors=%u, %u s", int(r.ok), unsigned(r.entries), (unsigned long long)r.bytes, unsigned(r.errors.size()),
+              unsigned((plat::timeUs() - t0) / 1000000));
+    for (size_t i = 0; i < r.errors.size() && i < 20; ++i) plat::log("convert: error %s", r.errors[i].c_str());
+    if (!r.ok || rename(part, out) != 0) {
+        remove(part);
+        char msg[512];
+        snprintf(msg, sizeof msg, "CONVERSION FAILED.\n\n%s\n\nCheck free space (about 400 MB)\nand the 2 files, then retry.",
+                 r.errors.empty() ? "Could not write the file." : r.errors[0].c_str());
+        fatalScreen(msg);
+        return false;
+    }
+    return true;
+}
+#endif
+
 }  // namespace
 
 int main(int, char**) {
@@ -4847,6 +4943,14 @@ int main(int, char**) {
     static core::Pak pak;
     char path[256];
     snprintf(path, sizeof path, "%sFTLPSP.PAK", plat::dataDir());
+#ifdef __vita__
+    if (!pak.open(path)) {
+        if (!firstRunConvert(plat::dataDir())) {
+            plat::shutdown();
+            return 0;
+        }
+    }
+#endif
     if (!pak.open(path)) {
         fatalScreen("FTLPSP.PAK NOT FOUND OR INVALID.\nRUN THE CONVERTER AND COPY IT\nNEXT TO EBOOT.PBP.");
         plat::shutdown();

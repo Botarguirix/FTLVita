@@ -97,6 +97,12 @@ Las partidas están en `ux0:data/FTLPSP/SAVEDATA/` y el registro en `ux0:data/FT
 | La vista Vita (HD) se ve como la de PSP | El PAK se convirtió sin `--hd` |
 | Pausas de ~1 s al cargar una partida | Normal por ahora (lectura del PAK en el hilo principal) |
 
+### Sin PC: convertir en la propia Vita
+
+En vez de los pasos 2 y 3 puedes copiar a `ux0:data/FTLPSP/` solo `ftl.dat` y `FTLGame.exe`, instalar el VPK y abrirlo.
+La primera vez genera `FTLPSP.PAK` en la consola, con una barra de progreso. Tarda alrededor de 20 minutos, ocurre una
+sola vez y necesita unos 400 MB libres. No cierres la app mientras tanto; si se interrumpe, empieza de nuevo.
+
 ### Controles
 
 ![Mapa de controles de PS Vita / PS Vita control map](docs/controls.png)
@@ -226,6 +232,12 @@ Saves are in `ux0:data/FTLPSP/SAVEDATA/` and the log is `ux0:data/FTLPSP/log.txt
 | Error screen about the executable | `FTLGame.exe` missing from `ux0:data/FTLPSP/` or not the one used to convert |
 | Vita (HD) view looks like the PSP one | The PAK was converted without `--hd` |
 | ~1 s pause when loading a save | Expected for now (the PAK is read on the main thread) |
+
+### No PC: convert on the Vita
+
+Instead of steps 2 and 3 you can copy only `ftl.dat` and `FTLGame.exe` to `ux0:data/FTLPSP/`, install the VPK and open
+it. On first launch it builds `FTLPSP.PAK` on the console, with a progress bar. It takes around 20 minutes, happens only
+once and needs about 400 MB free. Don't close the app meanwhile; if interrupted, it starts over.
 
 ### Controls
 
