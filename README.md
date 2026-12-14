@@ -45,7 +45,7 @@ Share Tech Mono, Silkscreen, Tiny5, VT323 y Workbench, todas con la licencia
 
 - Una PS Vita (u PS TV) con HENkaku/Ensō y VitaShell. Probado en una PCH-1101, firmware 3.65.
 - `ur0:data/libshacccg.suprx` (el compilador de shaders que usan todos los juegos con vitaGL). Si no lo tienes,
-  instálalo con el [ShaderCompiler / "PSVita shader compiler" habitual de la escena](https://vitasdk.org) antes de seguir.
+  instálalo antes de seguir (lo hace, por ejemplo, el instalador de «Shader compiler» de la escena de la Vita).
 - Tu propia copia de **FTL: Faster Than Light 1.6.x** (Steam, con Advanced Edition) en el PC, y unos 400 MB libres en `ux0:`.
 - Python 3.10+ con Pillow en el PC (para el conversor).
 
