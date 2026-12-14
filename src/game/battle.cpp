@@ -135,6 +135,7 @@ void Battle::start(Ship* player, Ship* enemy, uint64_t seed, const data::Bluepri
 
 int Battle::crewAway(int s) const {
     const Ship* other = side(1 - s);
+    if (!other) return 0;  // no enemy (out of combat): nobody away. Null read crashed on the Vita (q1c).
     int n = 0;
     for (int i = 0; i < other->crewCount(); ++i)
         n += other->crew(i).alive && other->crew(i).trueOwner() == s && !other->crew(i).traits.drone;
