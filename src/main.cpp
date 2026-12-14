@@ -1892,8 +1892,14 @@ struct ShipViewer {
             if (toastT > 0) toastT -= 1.0f / 60.0f;
             return;
         }
-        // Dev: Select + L/R = previous/next ship.
-        if (in.held & plat::BTN_SELECT) {
+        // Dev: Select + L/R = previous/next ship. It starts a new run and overwrites the saved one, so the
+        // Vita build only enables it for test runs (env.txt FTLPSP_DEVSHIPS=1).
+#ifdef __vita__
+        static const bool devShips = getenv("FTLPSP_DEVSHIPS") != nullptr;
+#else
+        constexpr bool devShips = true;
+#endif
+        if (devShips && (in.held & plat::BTN_SELECT)) {
             if (in.pressed & plat::BTN_R) cur = (cur + 1) % n;
             if (in.pressed & plat::BTN_L) cur = (cur + n - 1) % n;
         }
