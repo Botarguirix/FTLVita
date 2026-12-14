@@ -28,7 +28,11 @@ const char* psmName(uint8_t psm) {
     return "?";
 }
 
+TexStats g_texStats;
+const TexStats& texStats() { return g_texStats; }
+
 bool loadTexture(const core::Pak& pak, const char* name, Texture& out) {
+    const uint64_t t0 = plat::timeUs();
     out = Texture{};
     const core::PakEntry* e = pak.find(name);
     if (!e || e->type != core::PAK_TEX || e->rawSize < sizeof(TexHeader)) {
@@ -92,8 +96,12 @@ bool loadTexture(const core::Pak& pak, const char* name, Texture& out) {
             }
         }
     }
+    const uint64_t t1 = plat::timeUs();  // t0..t1: PAK reads (inflate included)
     out.handle = plat::createTexture(d);
     free(bigMem);
+    g_texStats.count++;
+    g_texStats.readUs += uint32_t(t1 - t0);
+    g_texStats.createUs += uint32_t(plat::timeUs() - t1);
     if (!out.handle) {
         free(mem);
         return false;

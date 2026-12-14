@@ -26,6 +26,11 @@ struct Texture {
 };
 
 bool loadTexture(const core::Pak& pak, const char* name, Texture& out);
+// Running totals of loadTexture: how many, time spent reading / inflating the PAK and in createTexture.
+struct TexStats {
+    uint32_t count = 0, readUs = 0, createUs = 0;
+};
+const TexStats& texStats();
 // Texture made in memory (TTF font pages): premultiplied RGBA8, w x h. `hd` (optional, hw x hh) is the same
 // image at a higher density, used in the Vita view. Takes ownership of `rgba` (malloc'd); `hd` is copied.
 bool textureFromRgba(Texture& out, int w, int h, uint8_t* rgba, int hw = 0, int hh = 0, const uint8_t* hd = nullptr);

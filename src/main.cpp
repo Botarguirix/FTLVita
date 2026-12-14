@@ -5079,6 +5079,9 @@ int main(int, char**) {
     uint32_t frames = 0, fps = 0;
     plat::InputState in;
     while (!plat::shouldQuit()) {
+        const uint64_t frameT0 = plat::timeUs();
+        const gfx::TexStats ts0 = gfx::texStats();
+        const core::PakStats ps0 = core::pakStats();
         plat::pollInput(in);
 #ifdef __vita__
         // Select + Start: MODS menu (the system's PS button quits on the Vita).
@@ -5119,6 +5122,15 @@ int main(int, char**) {
         core::mem::tick();
         ++frames;
         uint64_t now = plat::timeUs();
+        if (now - frameT0 > 100000) {  // a stall: where did it go?
+            const gfx::TexStats& ts = gfx::texStats();
+            const core::PakStats& ps = core::pakStats();
+            plat::log("stall: %u ms, %u textures (read %u ms, upload %u ms); PAK: %u reads, %u KB, file %u ms, inflate %u ms",
+                      unsigned((now - frameT0) / 1000), unsigned(ts.count - ts0.count), unsigned((ts.readUs - ts0.readUs) / 1000),
+                      unsigned((ts.createUs - ts0.createUs) / 1000), unsigned(ps.reads - ps0.reads),
+                      unsigned((ps.bytes - ps0.bytes) / 1024), unsigned((ps.ioUs - ps0.ioUs) / 1000),
+                      unsigned((ps.inflateUs - ps0.inflateUs) / 1000));
+        }
         if (now - fpsT0 >= 1000000) {
             fps = frames;
             frames = 0;

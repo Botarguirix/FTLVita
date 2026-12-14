@@ -79,16 +79,56 @@ const PakEntry* Pak::find(const char* name) const {
     return nullptr;
 }
 
+#ifdef __vita__
+// Vita: newlib's stdio refills its small buffer with one sceIoRead per kilobyte (~8 ms for an 11 KB texture
+// from the memory card); read() takes the whole request in one call.
+#include <unistd.h>
+extern "C" int fileno(FILE*);  // not declared under -std=c++17
+static bool rawRead(FILE* f, uint32_t off, void* dst, uint32_t n) {
+    const int fd = fileno(f);
+    if (fd < 0 || lseek(fd, off_t(off), SEEK_SET) != off_t(off)) return false;
+    uint8_t* p = static_cast<uint8_t*>(dst);
+    while (n) {
+        const ssize_t r = ::read(fd, p, n);
+        if (r <= 0) return false;
+        p += r;
+        n -= uint32_t(r);
+    }
+    return true;
+}
+#else
+static bool rawRead(FILE* f, uint32_t off, void* dst, uint32_t n) {
+    return fseek(f, long(off), SEEK_SET) == 0 && fread(dst, 1, n, f) == n;
+}
+#endif
+
+bool Pak::readAt(uint32_t off, void* dst, uint32_t n) const { return rawRead(f_, off, dst, n); }
+
+PakStats g_pakStats;
+const PakStats& pakStats() { return g_pakStats; }
+
 bool Pak::read(const PakEntry& e, void* dst) const {
-    if (!f_ || fseek(f_, long(e.offset), SEEK_SET) != 0) return false;
-    if (!(e.flags & kFlagZlib)) return fread(dst, 1, e.size, f_) == e.size;
+    const uint64_t t0 = plat::timeUs();
+    if (!f_) return false;
+    if (!(e.flags & kFlagZlib)) {
+        const bool r = readAt(e.offset, dst, e.size);
+        g_pakStats.reads++;
+        g_pakStats.bytes += e.size;
+        g_pakStats.ioUs += uint32_t(plat::timeUs() - t0);
+        return r;
+    }
     void* tmp = malloc(e.size);
     if (!tmp) return false;
-    bool ok = fread(tmp, 1, e.size, f_) == e.size;
+    bool ok = readAt(e.offset, tmp, e.size);
+    const uint64_t t1 = plat::timeUs();
     if (ok) {
         uLongf out = e.rawSize;
         ok = uncompress(static_cast<Bytef*>(dst), &out, static_cast<const Bytef*>(tmp), e.size) == Z_OK && out == e.rawSize;
     }
+    g_pakStats.reads++;
+    g_pakStats.bytes += e.size;
+    g_pakStats.ioUs += uint32_t(t1 - t0);
+    g_pakStats.inflateUs += uint32_t(plat::timeUs() - t1);
     free(tmp);
     if (!ok) plat::log("pak: read failed for %s", name(e));
     return ok;

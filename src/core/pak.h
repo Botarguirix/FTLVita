@@ -15,6 +15,12 @@ static_assert(sizeof(PakEntry) == 24, "toc layout");
 
 uint32_t fnv1a32(const char* s);
 
+// Running totals of Pak::read: reads, bytes read from the file, time in the file reads and in inflate.
+struct PakStats {
+    uint32_t reads = 0, bytes = 0, ioUs = 0, inflateUs = 0;
+};
+const PakStats& pakStats();
+
 class Pak {
 public:
     ~Pak() { close(); }
@@ -31,6 +37,7 @@ public:
     const char* name(const PakEntry& e) const { return names_ + e.nameOff; }
 
 private:
+    bool readAt(uint32_t off, void* dst, uint32_t n) const;  // the file bytes [off, off + n)
     FILE* f_ = nullptr;
     uint32_t count_ = 0;
     PakEntry* toc_ = nullptr;
