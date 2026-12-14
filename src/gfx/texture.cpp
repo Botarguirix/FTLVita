@@ -1,6 +1,7 @@
 #include "gfx/texture.h"
 
 #include <malloc.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -63,7 +64,36 @@ bool loadTexture(const core::Pak& pak, const char* name, Texture& out) {
     d.clutCount = hd.clutCount;
     d.clut = hd.clutCount ? p : nullptr;
     d.pixels = p + hd.clutCount * 4;
+    // Vita view: the PAK's "hd/<name>" copy (converter --hd) goes to the GPU; this texture's header and
+    // pixels stay the reference for sizes, u/v and inkRect. The HD block is freed once uploaded.
+    plat::TexDesc big{};
+    void* bigMem = nullptr;
+    if (plat::hdTextures()) {
+        char hdName[256];
+        snprintf(hdName, sizeof hdName, "hd/%s", name);
+        const core::PakEntry* he = pak.find(hdName);
+        if (he && he->type == core::PAK_TEX && he->rawSize >= sizeof(TexHeader) &&
+            (bigMem = memalign(64, he->rawSize)) != nullptr) {
+            TexHeader bh;
+            if (pak.read(*he, bigMem) && (memcpy(&bh, bigMem, sizeof bh), bh.magic[0] == 'T' && bh.magic[1] == 'X')) {
+                const uint8_t* bp = static_cast<const uint8_t*>(bigMem) + sizeof(TexHeader);
+                big.psm = bh.psm;
+                big.swizzled = bh.flags & 1;
+                big.w = bh.w;
+                big.h = bh.h;
+                big.tw = bh.tw;
+                big.th = bh.th;
+                big.bufW = bh.bufW;
+                big.bufH = bh.bufH;
+                big.clutCount = bh.clutCount;
+                big.clut = bh.clutCount ? bp : nullptr;
+                big.pixels = bp + bh.clutCount * 4;
+                d.hd = &big;
+            }
+        }
+    }
     out.handle = plat::createTexture(d);
+    free(bigMem);
     if (!out.handle) {
         free(mem);
         return false;

@@ -27,7 +27,7 @@
 
 // newlib heap for the game; vitaGL takes its pools from what is left. The PSP build lives in ~48 MB.
 extern "C" {
-unsigned int _newlib_heap_size_user = 160u * 1024u * 1024u;
+unsigned int _newlib_heap_size_user = 96u * 1024u * 1024u;
 unsigned int sceUserMainThreadStackSize = 2u * 1024u * 1024u;
 }
 
@@ -40,6 +40,7 @@ constexpr const char* kDir = "ux0:data/FTLPSP/";
 constexpr int kDisplayW = 960, kDisplayH = 544;
 
 FILE* g_log = nullptr;
+bool g_hd = false;  // Vita view (settings: Display)
 uint32_t g_prevHeld = 0;
 long g_frameLimit = 0, g_frames = 0;
 
@@ -309,8 +310,10 @@ void endFrame() {
 TexHandle createTexture(const TexDesc& d) {
     for (int i = 1; i < kMaxTex; ++i) {
         if (g_tex[i].id) continue;
+        // Vita view: upload the HD copy; u/v keep the base size (g_tex w/h), so drawing is unchanged.
+        const TexDesc& src = (g_hd && d.hd) ? *d.hd : d;
         static std::vector<uint8_t> rgba;
-        decodeTexture(d, rgba);
+        decodeTexture(src, rgba);
         GLuint id = 0;
         glGenTextures(1, &id);
         if (!id) {
@@ -320,7 +323,7 @@ TexHandle createTexture(const TexDesc& d) {
         glBindTexture(GL_TEXTURE_2D, id);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, d.w, d.h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, src.w, src.h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
         g_tex[i] = {id, d.w, d.h};
         return TexHandle(i);
     }
@@ -615,5 +618,9 @@ uint32_t freeMemBytes() {
 }
 
 const char* dataDir() { return kDir; }
+
+bool hdAvailable() { return true; }
+bool hdTextures() { return g_hd; }
+void setHdTextures(bool on) { g_hd = on; }
 
 }  // namespace plat

@@ -191,11 +191,12 @@ def _swizzle(buf: np.ndarray, width_bytes: int, height: int) -> bytes:
     return a.transpose(0, 2, 1, 3).tobytes()
 
 
-def encode_texture(px: np.ndarray, orig_size: tuple[int, int], force_psm: int | None = None) -> tuple[bytes, dict]:
-    """px: premultiplied HxWx4 uint8. Returns (payload, info)."""
+def encode_texture(px: np.ndarray, orig_size: tuple[int, int], force_psm: int | None = None,
+                   max_tex: int = MAX_TEX) -> tuple[bytes, dict]:
+    """px: premultiplied HxWx4 uint8. Returns (payload, info). max_tex: HD copies (Vita) allow 2048."""
     h, w = px.shape[:2]
-    if w > MAX_TEX or h > MAX_TEX:
-        raise ValueError(f"texture {w}x{h} exceeds {MAX_TEX}")
+    if w > max_tex or h > max_tex:
+        raise ValueError(f"texture {w}x{h} exceeds {max_tex}")
     alpha = px[..., 3]
     opaque = bool(np.all(alpha == 255))
     binary_alpha = bool(np.all((alpha == 0) | (alpha == 255)))
@@ -244,6 +245,16 @@ def encode_texture(px: np.ndarray, orig_size: tuple[int, int], force_psm: int | 
     payload = hdr + clut + pixels
     info = {"psm": PSM_NAMES[psm], "w": w, "h": h, "tw": tw, "th": th, "bw": bw, "bh": bh, "bytes": len(payload), "psnr": psnr}
     return payload, info
+
+
+HD_FACTOR = 2.0   # Vita view: 960x544 is twice the PSP's 480x272
+HD_MAX_TEX = 2048
+
+
+def encode_hd(px: np.ndarray, orig_size: tuple[int, int]) -> tuple[bytes, dict]:
+    """HD copy for the Vita: lossless (T8 only when the art has <= 256 colors, else 8888)."""
+    exact = _try_t8(px)[2] >= 99.0
+    return encode_texture(px, orig_size, PSM_T8 if exact else PSM_8888, HD_MAX_TEX)
 
 
 def decode_texture(payload: bytes) -> np.ndarray:

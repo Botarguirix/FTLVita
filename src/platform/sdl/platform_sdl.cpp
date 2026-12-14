@@ -583,6 +583,10 @@ uint32_t heapUsedBytes() {
 #endif
 }
 
+bool hdAvailable() { return false; }
+bool hdTextures() { return false; }
+void setHdTextures(bool) {}
+
 const char* dataDir() {
     // FTLPSP_DATA=<dir/> overrides (default: ./out/ where the converter writes).
     const char* d = getenv("FTLPSP_DATA");

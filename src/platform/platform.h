@@ -53,7 +53,16 @@ struct TexDesc {
     uint16_t clutCount;    // T8 only, 8888 entries
     const void* pixels;    // 16-byte aligned; must outlive the texture (PSP reads it in place)
     const void* clut;      // 16-byte aligned
+    // Optional higher-resolution copy of the same image (PAK entry "hd/<name>", Vita view). Sprite u/v stay
+    // in the texels of this (base) texture. Only read during createTexture; backends without HD ignore it.
+    const TexDesc* hd = nullptr;
 };
+
+// High-resolution art ("Vita view"): true where the backend can show it (PS Vita). The choice is read when
+// textures load, so a change applies to textures loaded afterwards (the menu asks for a restart).
+bool hdAvailable();
+bool hdTextures();
+void setHdTextures(bool on);
 
 using TexHandle = uint32_t;  // 0 = invalid
 

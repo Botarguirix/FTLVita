@@ -143,8 +143,35 @@ def _executor(jobs: int, dat_path: str):
     return ProcessPoolExecutor(max_workers=jobs, initializer=_init_worker, initargs=(dat_path,))
 
 
+HD_PREFIX = "hd/"  # Vita view copies (--hd): same art at twice the density, capped at the original size
+
+
+def _convert_hd(name: str, scale: float, grid: tuple[int, int] | None):
+    src = name[len(HD_PREFIX):]
+    if src in _SYNTHETIC:
+        im = menu_art.compose(_worker_dat, src)
+    else:
+        im = img.load_rgba(_worker_dat.read(_ui_full_source(src) or src))
+    ow, oh = im.size
+    if (ow, oh) == (1280, 720) and grid is None and scale == BASE_SCALE:
+        px = img.scale_to(im, (960, 544))  # full-screen art fills the Vita screen
+    else:
+        px = img.scale_image(im, min(1.0, scale * img.HD_FACTOR), grid)
+    h, w = px.shape[:2]
+    if w > img.HD_MAX_TEX or h > img.HD_MAX_TEX:
+        px = img.scale_image(im, min(img.HD_MAX_TEX / ow, img.HD_MAX_TEX / oh) * 0.999, grid)
+    payload, info = img.encode_hd(px, (ow, oh))
+    info.update(name=name, orig_w=ow, orig_h=oh, grid=grid, warn=None)
+    return name, payload, info, None
+
+
 def _convert_image(job: tuple[str, float, tuple[int, int] | None, str | None]):
     name, scale, grid, preview_dir = job
+    if name.startswith(HD_PREFIX):
+        try:
+            return _convert_hd(name, scale, grid)
+        except Exception as e:  # noqa: BLE001
+            return name, None, None, f"{type(e).__name__}: {e}"
     try:
         if name in _SYNTHETIC:  # our own art made from the game's (tools/menu_art.py)
             im = menu_art.compose(_worker_dat, name)
@@ -245,6 +272,8 @@ def main(argv: list[str]) -> int:
                     "the FTL binary on Linux / macOS); the EBOOT only runs if this exact file, under the same "
                     "name, sits next to the PAK. Default: FTLGame.exe, FTL or FTL.exe next to --ftl-dat")
     ap.add_argument("--no-music", action="store_true", help="leave out the music")
+    ap.add_argument("--hd", action="store_true", help="PS Vita: add high-resolution copies of the art "
+                    "(hd/<name>, twice the PSP density) for the Vita view; the PSP ignores them")
     ap.add_argument("--audio-rate", type=int, default=22050,
                     help="sample rate for music and sounds (default 22050; 44100 = full quality, "
                          "about twice the PAK size for music)")
@@ -307,6 +336,8 @@ def main(argv: list[str]) -> int:
         if not a.only or fnmatch.fnmatch(n, a.only):
             img_jobs.append((n, _scale_for(n), None, a.preview))
 
+    if a.hd:  # an HD copy wherever twice the PSP density is still below the original art
+        img_jobs += [(HD_PREFIX + n, s, g, None) for (n, s, g, _p) in list(img_jobs) if s < 1.0]
     with _executor(a.jobs, a.ftl_dat) as ex:
         for i, (name, payload, info, err) in enumerate(ex.map(_convert_image, img_jobs, chunksize=8)):
             if err:

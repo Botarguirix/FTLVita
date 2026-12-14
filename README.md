@@ -12,13 +12,17 @@ se mantiene en [LICENSE](LICENSE). Lo que añade este fork es la capa de platafo
 
 - 60 fps estables, menú en ~7 s, unos 6 MB de memoria en una partida.
 - Imagen, mandos, música y efectos, y guardado de partidas funcionan.
-- Vista actual: la pantalla de 480×272 de la PSP ampliada al doble (960×544).
+- Dos vistas, a elegir en **Options → Display** (se aplica al reiniciar):
+  - **Vita (HD)**: el arte de tu copia de Steam al doble de resolución que en la PSP, nítido en los 960×544.
+  - **PSP**: el arte de la versión de PSP (480×272) ampliado al doble.
+  El texto usa todavía la fuente de la PSP en las dos.
 
 ### Instalación
 
-1. Convierte tu `ftl.dat` igual que para la PSP (sección *Install with the offline converter* más abajo o la
-   [página del conversor](https://monk1mmmmm.github.io/ftl-psp/)). Necesitas `FTLPSP.PAK` y el ejecutable del juego
-   del que salió (`FTLGame.exe` en Windows).
+1. Convierte tu `ftl.dat` con el conversor de Python añadiendo `--hd` (las copias en alta resolución de la vista Vita):
+   `python tools/convert.py --ftl-dat <ruta a ftl.dat> --out FTLPSP.PAK --audio-rate 44100 --hd` (unos 360 MB).
+   Sin `--hd` (o con la [página del conversor](https://monk1mmmmm.github.io/ftl-psp/)) solo funciona la vista PSP.
+   Necesitas `FTLPSP.PAK` y el ejecutable del juego del que salió (`FTLGame.exe` en Windows).
 2. Copia los dos a `ux0:data/FTLPSP/` en la Vita.
 3. Instala `FTLVita.vpk` con VitaShell. Hace falta `ur0:data/libshacccg.suprx` (el compilador de shaders que usan
    todos los juegos con vitaGL).

@@ -2193,7 +2193,7 @@ struct ShipViewer {
         kCursorSpeed, kHintBar, kControlsHelp, kDevTextures, kDevFonts,
         kDevFire, kDevBreach, kDevDamage, kDevReset, kDevNextEnemy, kDevPrevEnemy,
         kDevSector, kDevAutoplay, kDevRestart, kDevLastStand, kNewRun, kSandbox, kOpenHangar, kDevOverlay, kSaveStations, kDevKillEnemy,
-        kOpenAchievements, kDevUnlockAll, kDevResetProfile, kMusicVolume, kSoundVolume, kMainMenu, kDifficulty, kSaveGame, kOpenStore, kCloseOptions,
+        kOpenAchievements, kDevUnlockAll, kDevResetProfile, kMusicVolume, kSoundVolume, kMainMenu, kDifficulty, kSaveGame, kOpenStore, kCloseOptions, kDisplay,
         kHangarShip0 = 100,  // + player ship index
         kAchievement0 = 300, // + achievement index (info only)
     };
@@ -2483,6 +2483,13 @@ struct ShipViewer {
                 add(Item::Sub, kControlsHelp, "Button layout");
                 add(Item::Toggle, kHintBar, "Hint bar: %s", settings->showHints ? "On" : "Off");
                 add(Item::Toggle, kDevOverlay, "Debug info: %s", settings->debugOverlay ? "On" : "Off");
+                if (plat::hdAvailable()) {
+                    add(Item::Toggle, kDisplay, "Display: %s", settings->hdView ? "Vita (HD)" : "PSP");
+                    if (settings->hdView != plat::hdTextures())
+                        snprintf(out[n - 1].note, sizeof out[n - 1].note, "Restart the game to apply the new display.");
+                    else
+                        snprintf(out[n - 1].note, sizeof out[n - 1].note, "Vita: high-resolution art. PSP: the PSP's art, scaled up.");
+                }
                 add(Item::Choice, kSoundVolume, "Sound Volume");
                 add(Item::Choice, kMusicVolume, "Music Volume");
                 break;
@@ -2631,6 +2638,10 @@ struct ShipViewer {
                 break;
             case kHintBar:
                 settings->showHints = !settings->showHints;
+                settings->save();
+                break;
+            case kDisplay:
+                settings->hdView = !settings->hdView;
                 settings->save();
                 break;
             case kMusicVolume:
@@ -3053,13 +3064,15 @@ struct ShipViewer {
             sk.body->draw(float(rx), float(ry), l.c_str(), on ? kSel : kText);
         };
         for (int i = 0; i < 2; ++i) row(i, x + 16, py + 8 + i * 18);
-        for (int i = 2; i < 4; ++i) row(i, x + 22 + pw, py + 8 + (i - 2) * 18);
+        int audio0 = 2;  // INTERFACE rows run up to the first volume slider (Display adds one on the Vita)
+        while (audio0 < n && items[audio0].id != kSoundVolume) ++audio0;
+        for (int i = 2; i < audio0; ++i) row(i, x + 22 + pw, py + 8 + (i - 2) * 18);
         // Audio.
         const int ax = x + 110, ay = py + ph + 22, aw = 250, ah = 50;
         sk.heading(ax, ay - 16, "AUDIO");
         brownPanel(ax, ay, aw, ah);
-        for (int i = 4; i < 6 && i < n; ++i) {
-            const int ry = ay + 8 + (i - 4) * 20;
+        for (int i = audio0; i < audio0 + 2 && i < n; ++i) {
+            const int ry = ay + 8 + (i - audio0) * 20;
             const bool on = i == sel;
             sk.body->draw(float(ax + 10), float(ry), items[i].label, on ? kSel : kText);
             const int v = items[i].id == kMusicVolume ? settings->musicVolume : settings->soundVolume;
@@ -4761,11 +4774,13 @@ int main(int, char**) {
     static gfx::Font uiFont, smallFont, bodyFont;
     static gfx::ButtonIcons icons;
     static ui::Settings settings;
+    settings.load();  // before any texture: the Vita view picks which art loads
+    plat::setHdTextures(plat::hdAvailable() && settings.hdView);
+    plat::log("display: %s view", plat::hdTextures() ? "Vita (HD art)" : "PSP");
     uiFont.load(pak, "fonts/JustinFont12Bold.font");
     smallFont.load(pak, "fonts/JustinFont8.font");
     bodyFont.load(pak, "fonts/JustinFont10.font");
     icons.init();
-    settings.load();
     sv.font = &uiFont;
     sv.small = &smallFont;
     static gfx::Font hl2Font;

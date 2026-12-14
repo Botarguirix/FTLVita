@@ -9,6 +9,7 @@ struct Settings {
     bool debugOverlay = false;     // dev: ship name / memory / FPS lines over the HUD
     int musicVolume = 6, soundVolume = 8;  // 0..10
     int difficulty = 1;  // new runs: 0 Easy, 1 Normal, 2 Hard (hangar choice, remembered)
+    bool hdView = true;  // Vita view: high-resolution art where the platform has it (plat::hdAvailable)
 
     float cursorPxPerFrame() const { return cursorSpeed == 0 ? 1.5f : cursorSpeed == 2 ? 4.0f : 2.5f; }
     bool load();

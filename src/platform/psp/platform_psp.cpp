@@ -749,6 +749,11 @@ uint32_t freeMemBytes() {
 
 const char* dataDir() { return ""; }  // cwd = EBOOT directory
 
+// No high-resolution art on this platform (Vita view is PS Vita only).
+bool hdAvailable() { return false; }
+bool hdTextures() { return false; }
+void setHdTextures(bool) {}
+
 }  // namespace plat
 
 // ---- On-screen keyboard (system utility) ----
