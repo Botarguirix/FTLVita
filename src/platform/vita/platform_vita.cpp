@@ -7,6 +7,7 @@
 #include <psp2/apputil.h>
 #include <psp2/audioout.h>
 #include <psp2/ctrl.h>
+#include <psp2/ime_dialog.h>
 #include <psp2/kernel/processmgr.h>
 #include <psp2/kernel/threadmgr.h>
 #include <psp2/power.h>
@@ -219,7 +220,7 @@ bool shouldQuit() { return g_frameLimit > 0 && g_frames >= g_frameLimit; }
 
 void pollInput(InputState& in) {
     SceCtrlData pad{};
-    sceCtrlPeekBufferPositive(0, &pad, 1);
+    if (!textInputActive()) sceCtrlPeekBufferPositive(0, &pad, 1);  // the system keyboard owns the pad
     uint32_t b = 0;
     auto map = [&](unsigned vita, uint32_t mine) { if (pad.buttons & vita) b |= mine; };
     map(SCE_CTRL_UP, BTN_UP);
@@ -315,11 +316,15 @@ void drawQuads(const Quad* q, int n) {
     flushTriangles();
 }
 
+bool imeShowing();
+void imeTick();
+
 void endFrame() {
     static uint64_t t0 = 0, sumCpu = 0, maxCpu = 0;
     static int n = 0, slow = 0;
     const uint64_t t1 = timeUs();
-    vglSwapBuffers(GL_FALSE);
+    vglSwapBuffers(imeShowing() ? GL_TRUE : GL_FALSE);
+    imeTick();
     const uint64_t t2 = timeUs();
     if (t0) {
         const uint64_t cpu = t1 - t0;
@@ -635,10 +640,70 @@ const char* saveSlot() { return g_save.outSlot.c_str(); }
 bool saveDialogActive() { return false; }
 
 // No system keyboard yet: the game falls back to its own.
-bool textInputStart(const char*, const char*, int) { return false; }
-SaveStatus textInputStatus() { return SaveStatus::Idle; }
-const char* textInputResult() { return ""; }
-bool textInputActive() { return false; }
+// System keyboard (IME dialog). endFrame() draws it through vglSwapBuffers(GL_TRUE).
+namespace {
+constexpr int kImeMax = 64;
+SceWChar16 g_imeTitle[48], g_imeInit[kImeMax + 1], g_imeOut[kImeMax + 1];
+char g_imeResult[kImeMax + 1] = "";
+SaveStatus g_imeStatus = SaveStatus::Idle;
+bool g_imeActive = false;
+
+void imePump() {
+    if (!g_imeActive) return;
+    const SceCommonDialogStatus st = sceImeDialogGetStatus();
+    if (st == SCE_COMMON_DIALOG_STATUS_FINISHED) {
+        SceImeDialogResult r{};
+        sceImeDialogGetResult(&r);
+        if (r.button == SCE_IME_DIALOG_BUTTON_ENTER) {
+            int n = 0;
+            for (; n < kImeMax && g_imeOut[n]; ++n) g_imeResult[n] = (g_imeOut[n] >= 32 && g_imeOut[n] < 127) ? char(g_imeOut[n]) : '?';
+            g_imeResult[n] = 0;
+            g_imeStatus = SaveStatus::Done;
+        } else {
+            g_imeStatus = SaveStatus::Cancelled;
+        }
+        sceImeDialogTerm();
+        g_imeActive = false;
+        log("ime: button %d", int(r.button));
+    }
+}
+}  // namespace
+
+bool imeShowing() { return g_imeActive; }
+void imeTick() { imePump(); }
+
+bool textInputStart(const char* title, const char* initial, int maxChars) {
+    if (g_imeActive) return false;
+    if (maxChars > kImeMax) maxChars = kImeMax;
+    memset(g_imeTitle, 0, sizeof g_imeTitle);
+    memset(g_imeInit, 0, sizeof g_imeInit);
+    memset(g_imeOut, 0, sizeof g_imeOut);
+    for (int i = 0; i < 47 && title && title[i]; ++i) g_imeTitle[i] = (unsigned char)title[i];
+    for (int i = 0; i < kImeMax && initial && initial[i]; ++i) g_imeInit[i] = (unsigned char)initial[i];
+    SceImeDialogParam p;
+    sceImeDialogParamInit(&p);
+    p.supportedLanguages = 0;
+    p.languagesForced = SCE_FALSE;
+    p.type = SCE_IME_TYPE_DEFAULT;
+    p.option = 0;
+    p.dialogMode = SCE_IME_DIALOG_DIALOG_MODE_WITH_CANCEL;
+    p.textBoxMode = SCE_IME_DIALOG_TEXTBOX_MODE_DEFAULT;
+    p.title = g_imeTitle;
+    p.maxTextLength = (SceUInt32)maxChars;
+    p.initialText = g_imeInit;
+    p.inputTextBuffer = g_imeOut;
+    const int rc = sceImeDialogInit(&p);
+    if (rc < 0) {
+        log("ime: init failed %08x", unsigned(rc));
+        return false;
+    }
+    g_imeStatus = SaveStatus::Busy;
+    g_imeActive = true;
+    return true;
+}
+SaveStatus textInputStatus() { return g_imeStatus; }
+const char* textInputResult() { return g_imeResult; }
+bool textInputActive() { return g_imeActive; }
 
 uint32_t heapUsedBytes() { return uint32_t(mallinfo().uordblks); }
 
