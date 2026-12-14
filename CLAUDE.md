@@ -37,6 +37,7 @@ English only. Advanced Edition on. Binary-only release (EBOOT + packaged convert
 ```
 src/platform/psp   sceGu/sceCtrl/sceAudio/sceMp3/IO backend
 src/platform/sdl   desktop backend (SDL2), same 480x272 logical screen
+src/platform/vita  PS Vita backend (vitaGL fixed function, 480x272 drawn 2:1 on 960x544), data in ux0:data/FTLPSP/
 src/core           math, allocators, PAK reader, logging
 src/data           loaders for converted blueprints/events/sectors/layouts
 src/gfx  src/audio src/game  src/ui
@@ -50,6 +51,8 @@ docs/              outline, mechanics notes, format notes (formats/ftl-dat.md, f
 
 - Desktop: `cmake -S . -B build/desktop -G Ninja && cmake --build build/desktop && ctest --test-dir build/desktop --output-on-failure`
   (ASan+UBSan on by default; `-DFTLPSP_ASAN=OFF` to disable)
+- PS Vita: `cmake -S . -B build/vita -G Ninja -DCMAKE_TOOLCHAIN_FILE=$VITASDK/share/vita.toolchain.cmake -DCMAKE_BUILD_TYPE=Release && cmake --build build/vita`
+  → `build/vita/FTLVita.vpk` (title FTLP00001). Same PAK as the PSP; `env.txt` in `ux0:data/FTLPSP/`.
 - PSP: `cmake -S . -B build/psp -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PSPDEV/psp/share/pspdev.cmake && cmake --build build/psp`
   → `build/psp/EBOOT.PBP`. `-DFTLPSP_FPU_TRAPS=ON|OFF`: FPU traps (default ON, OFF for `-DCMAKE_BUILD_TYPE=Release`
   as in CI; cached, so set it explicitly when switching build types). CPU clock: raised to 333/166 MHz at start

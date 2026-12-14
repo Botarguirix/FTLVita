@@ -92,6 +92,22 @@ if(PSP)
     MEMSIZE 1
     BUILD_PRX
   )
+elseif(VITASDK)
+  # PS Vita (VitaSDK toolchain): vitaGL fixed function, data in ux0:data/FTLPSP/ (README "PS Vita").
+  include("${VITASDK}/share/vita.cmake" REQUIRED)
+  add_executable(ftlpsp_vita ${GAME_SRC} src/platform/vita/platform_vita.cpp)
+  target_include_directories(ftlpsp_vita PRIVATE src)
+  target_compile_options(ftlpsp_vita PRIVATE -mcpu=cortex-a9 -mfpu=neon -mfloat-abi=hard)
+  target_link_libraries(ftlpsp_vita PRIVATE
+    vitaGL vitashark SceShaccCgExt mathneon taihen_stub SceShaccCg_stub
+    z m
+    SceGxm_stub SceKernelDmacMgr_stub SceCommonDialog_stub SceAppUtil_stub SceIme_stub ScePower_stub
+    SceLibKernel_stub SceKernelThreadMgr_stub SceProcessmgr_stub SceSysmodule_stub
+    SceDisplay_stub SceCtrl_stub SceTouch_stub SceAudio_stub SceAppMgr_stub SceIofilemgr_stub
+    pthread)
+  target_link_options(ftlpsp_vita PRIVATE -Wl,--gc-sections)
+  vita_create_self(eboot.bin ftlpsp_vita UNSAFE)
+  vita_create_vpk(FTLVita.vpk FTLP00001 eboot.bin VERSION 00.01 NAME "FTL Vita")
 else()
   find_package(SDL2 REQUIRED)
   find_package(ZLIB REQUIRED)
