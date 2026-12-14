@@ -584,6 +584,7 @@ uint32_t heapUsedBytes() {
 }
 
 bool hdAvailable() { return false; }
+int fontFiles(char (*)[kFontPathMax], int) { return 0; }
 bool hdTextures() { return false; }
 void setHdTextures(bool) {}
 

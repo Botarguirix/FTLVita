@@ -24,6 +24,7 @@ set(GAME_SRC
   src/gfx/texture.cpp
   src/gfx/texture_cache.cpp
   src/gfx/font.cpp
+  src/gfx/font_ttf.cpp
   src/data/achievements.cpp
   src/data/anims.cpp
   src/data/blueprints.cpp
@@ -107,7 +108,16 @@ elseif(VITASDK)
     pthread)
   target_link_options(ftlpsp_vita PRIVATE -Wl,--gc-sections)
   vita_create_self(eboot.bin ftlpsp_vita UNSAFE)
-  vita_create_vpk(FTLVita.vpk FTLP00001 eboot.bin VERSION 00.01 NAME "FTL Vita")
+  # MODS > Font: the 15 OFL fonts of res/fuentes/ (licences in res/fuentes/licencias/) as app0:fuentes/.
+  file(GLOB VITA_FONTS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/res/fuentes/*.ttf)
+  set(VITA_FONT_FILES "")
+  foreach(f ${VITA_FONTS})
+    get_filename_component(fn ${f} NAME)
+    list(APPEND VITA_FONT_FILES FILE ${f} fuentes/${fn})
+  endforeach()
+  vita_create_vpk(FTLVita.vpk FTLP00001 eboot.bin VERSION 00.01 NAME "FTL Vita"
+    ${VITA_FONT_FILES}
+    FILE ${CMAKE_SOURCE_DIR}/res/fuentes/licencias fuentes/licencias)
 else()
   find_package(SDL2 REQUIRED)
   find_package(ZLIB REQUIRED)

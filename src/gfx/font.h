@@ -21,6 +21,10 @@ class Font {
 public:
     ~Font() { unload(); }
     bool load(const core::Pak& pak, const char* name);  // e.g. "fonts/JustinFont8.font"
+    // Same font with its glyphs drawn from a TrueType file instead (MODS font choice, docs in font_ttf.cpp).
+    // Metrics (line height, baseline, advances) stay the original's, so layouts do not move. `ttf` is read
+    // during the call only.
+    bool loadTtf(const core::Pak& pak, const char* name, const uint8_t* ttf, int size);
     void unload();
     bool valid() const { return glyphs_ != nullptr; }
 
@@ -42,6 +46,7 @@ public:
                     bool measureOnly = false) const;
 
 private:
+    bool loadTable(const core::Pak& pak, const char* name);  // glyph table and metrics, no pages
     Glyph* glyphs_ = nullptr;
     int count_ = 0;
     int16_t ascii_[128];

@@ -751,6 +751,7 @@ const char* dataDir() { return ""; }  // cwd = EBOOT directory
 
 // No high-resolution art on this platform (Vita view is PS Vita only).
 bool hdAvailable() { return false; }
+int fontFiles(char (*)[kFontPathMax], int) { return 0; }
 bool hdTextures() { return false; }
 void setHdTextures(bool) {}
 

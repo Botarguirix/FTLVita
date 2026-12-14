@@ -20,8 +20,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <dirent.h>
+#include <strings.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -620,6 +623,25 @@ uint32_t freeMemBytes() {
 const char* dataDir() { return kDir; }
 
 bool hdAvailable() { return true; }
+
+int fontFiles(char (*paths)[kFontPathMax], int max) {
+    static const char* kDirs[] = {"app0:fuentes/", "ux0:data/FTLPSP/fuentes/"};
+    int n = 0;
+    for (const char* dir : kDirs) {
+        std::vector<std::string> names;
+        if (DIR* d = opendir(dir)) {
+            while (dirent* e = readdir(d)) {
+                const size_t len = strlen(e->d_name);
+                if (len > 4 && strcasecmp(e->d_name + len - 4, ".ttf") == 0) names.push_back(e->d_name);
+            }
+            closedir(d);
+        }
+        std::sort(names.begin(), names.end());
+        for (const std::string& f : names)
+            if (n < max) snprintf(paths[n++], kFontPathMax, "%s%s", dir, f.c_str());
+    }
+    return n;
+}
 bool hdTextures() { return g_hd; }
 void setHdTextures(bool on) { g_hd = on; }
 

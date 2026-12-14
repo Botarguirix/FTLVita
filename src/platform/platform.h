@@ -61,6 +61,10 @@ struct TexDesc {
 // High-resolution art ("Vita view"): true where the backend can show it (PS Vita). The choice is read when
 // textures load, so a change applies to textures loaded afterwards (the menu asks for a restart).
 bool hdAvailable();
+// TrueType fonts the player can pick in MODS > Font, as full paths: PS Vita app0:fuentes/ (bundled, OFL) then
+// ux0:data/FTLPSP/fuentes/ (the player's own), each by name. Returns how many (0 on other platforms).
+constexpr int kFontPathMax = 160;
+int fontFiles(char (*paths)[kFontPathMax], int max);
 bool hdTextures();
 void setHdTextures(bool on);
 

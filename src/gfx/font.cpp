@@ -40,6 +40,16 @@ uint32_t utf8Next(const char*& s) {
 }
 
 bool Font::load(const core::Pak& pak, const char* name) {
+    if (!loadTable(pak, name)) return false;
+    for (int i = 0; i < pageCount_; ++i) {
+        char tn[128];
+        snprintf(tn, sizeof tn, "%s#%d", name, i);
+        loadTexture(pak, tn, pages_[i]);
+    }
+    return true;
+}
+
+bool Font::loadTable(const core::Pak& pak, const char* name) {
     unload();
     const core::PakEntry* e = pak.find(name);
     if (!e || e->rawSize < sizeof(FntHeader)) {
@@ -67,11 +77,6 @@ bool Font::load(const core::Pak& pak, const char* name) {
     for (int i = 0; i < count_; ++i)
         if (glyphs_[i].cp < 128) ascii_[glyphs_[i].cp] = int16_t(i);
     pageCount_ = h.pageCount < kMaxPages ? h.pageCount : kMaxPages;
-    for (int i = 0; i < pageCount_; ++i) {
-        char tn[128];
-        snprintf(tn, sizeof tn, "%s#%d", name, i);
-        loadTexture(pak, tn, pages_[i]);
-    }
     return true;
 }
 

@@ -818,7 +818,7 @@ struct ShipViewer {
     char lastCmd[64] = "";
     // Menu overlay
     // Menu: page stack. Main -> Settings -> Controls settings; Controls help page.
-    enum class Page : uint8_t { Main, Settings, SettingsControls, Help, Dev, Achievements };
+    enum class Page : uint8_t { Main, Settings, SettingsControls, Help, Dev, Achievements, Mods };
     bool menuOpen = false, controlsOpen = false;
     // Main menu (title screen) at boot and from Menu > Main menu. Its sub-pages (hangar, stats,
     // options) are the menu pages above, drawn over the title art.
@@ -2193,7 +2193,7 @@ struct ShipViewer {
         kCursorSpeed, kHintBar, kControlsHelp, kDevTextures, kDevFonts,
         kDevFire, kDevBreach, kDevDamage, kDevReset, kDevNextEnemy, kDevPrevEnemy,
         kDevSector, kDevAutoplay, kDevRestart, kDevLastStand, kNewRun, kSandbox, kOpenHangar, kDevOverlay, kSaveStations, kDevKillEnemy,
-        kOpenAchievements, kDevUnlockAll, kDevResetProfile, kMusicVolume, kSoundVolume, kMainMenu, kDifficulty, kSaveGame, kOpenStore, kCloseOptions, kDisplay,
+        kOpenAchievements, kDevUnlockAll, kDevResetProfile, kMusicVolume, kSoundVolume, kMainMenu, kDifficulty, kSaveGame, kOpenStore, kCloseOptions, kDisplay, kModFont,
         kHangarShip0 = 100,  // + player ship index
         kAchievement0 = 300, // + achievement index (info only)
     };
@@ -2494,6 +2494,27 @@ struct ShipViewer {
                 add(Item::Choice, kMusicVolume, "Music Volume");
                 break;
             }
+            case Page::Mods: {  // Select + Start (PS Vita): font and display
+                char nm[64] = "Original";
+                if (modFont > 0 && modFont <= fontCount) {
+                    const char* p = strrchr(fontPaths[modFont - 1], '/');
+                    snprintf(nm, sizeof nm, "%s", p ? p + 1 : fontPaths[modFont - 1]);
+                    if (char* dot = strrchr(nm, '.')) *dot = 0;
+                    for (char* c = nm; *c; ++c)
+                        if (*c == '_') *c = ' ';  // file names avoid spaces (VPK packing)
+                }
+                add(Item::Choice, kModFont, "Font: < %s >", nm);
+                snprintf(out[n - 1].note, sizeof out[n - 1].note,
+                         "%d of %d%s. Left / Right: pick, X: apply. Own .ttf: ux0:data/FTLPSP/fuentes/", modFont + 1,
+                         fontCount + 1, modFont != appliedFont ? " (not applied)" : "");
+                if (plat::hdAvailable()) {
+                    add(Item::Toggle, kDisplay, "Display: %s", settings->hdView ? "Vita (HD)" : "PSP");
+                    snprintf(out[n - 1].note, sizeof out[n - 1].note, "%s",
+                             settings->hdView != plat::hdTextures() ? "Restart the game to apply the new display."
+                                                                     : "Vita: high-resolution art. PSP: the PSP's art, scaled up.");
+                }
+                break;
+            }
             case Page::SettingsControls:
                 add(Item::Choice, kCursorSpeed, "Cursor speed: %s", kSpeed[settings->cursorSpeed]);
                 add(Item::Toggle, kHintBar, "Hint bar: %s", settings->showHints ? "On" : "Off");
@@ -2548,6 +2569,7 @@ struct ShipViewer {
             case Page::Settings: return "SETTINGS";
             case Page::SettingsControls: return "SETTINGS > CONTROLS";
             case Page::Dev: return "DEVELOPER";
+            case Page::Mods: return "MODS";
             case Page::Achievements: return "ACHIEVEMENTS";
             case Page::Help: return "CONTROLS";
         }
@@ -2643,6 +2665,10 @@ struct ShipViewer {
             case kDisplay:
                 settings->hdView = !settings->hdView;
                 settings->save();
+                break;
+            case kModFont:  // Left / Right pick, X (or closing the menu) applies: some fonts take seconds to draw
+                if (dir) modFont = (modFont + dir + fontCount + 1) % (fontCount + 1);
+                else applyModFont();
                 break;
             case kMusicVolume:
             case kSoundVolume: {
@@ -2895,7 +2921,7 @@ struct ShipViewer {
             if (first < 0) first = 0;
             if (first > n - rows) first = n - rows;
         }
-        int y = 30;
+        int y = page == Page::Mods ? 56 : 30;  // MODS: below its title (two rows, no scrolling)
         for (int i = first; i < n && i < first + rows; ++i) {
             lf->draw(float(x0), float(y), items[i].label, i == sel ? hi : items[i].dim ? dim : white);
             if (items[i].kind == Item::Sub)
@@ -4323,6 +4349,24 @@ struct ShipViewer {
         targeting = -1;
         runUi.mapOpen = false;
     }
+    // MODS (Select + Start on the PS Vita): opens over the title screen or a run, not over the hangar,
+    // credits or stats screens (they draw no menu).
+    int modFont = 0, fontCount = 0;                       // 0 = the game's fonts; 1.. = fontPaths
+    int appliedFont = 0;                                  // what is drawn now
+    void applyModFont() {
+        if (applyFont && modFont != appliedFont) applyFont(modFont);
+        appliedFont = modFont;
+    }
+    char (*fontPaths)[plat::kFontPathMax] = nullptr;
+    void (*applyFont)(int) = nullptr;                     // main: reloads the UI fonts, saves mods.ini
+    void openMods() {
+        if (hangar.isOpen() || credits.running() || scoreUi.isOpen() || saveDialogPending()) return;
+        menuOpen = true;
+        controlsOpen = false;
+        pageDepth = 0;
+        pushPage(Page::Mods);
+        input.cancelSelectTap();
+    }
     void openTitlePage(Page p) {
         menuOpen = true;
         pageDepth = 0;
@@ -4802,6 +4846,58 @@ int main(int, char**) {
     sv.runUi.skin.anims = &anims;
     static gfx::Font wideFont;
     if (wideFont.load(pak, "fonts/c&cnew.font") && wideFont.valid()) sv.runUi.skin.wide = &wideFont;
+    {  // MODS > Font: TrueType fonts drawn in place of the game's (mods.ini font=N, 0 = original)
+        static char fontPaths[48][plat::kFontPathMax];
+        static const core::Pak* fontPak = &pak;
+        sv.fontCount = plat::fontFiles(fontPaths, 48);
+        sv.fontPaths = fontPaths;
+        sv.applyFont = [](int idx) {
+            struct Slot { gfx::Font* f; const char* name; };
+            const Slot slots[] = {{&uiFont, "fonts/JustinFont12Bold.font"}, {&smallFont, "fonts/JustinFont8.font"},
+                                  {&bodyFont, "fonts/JustinFont10.font"}, {&wideFont, "fonts/c&cnew.font"}};
+            const uint64_t t0 = plat::timeUs();
+            uint8_t* ttf = nullptr;
+            long size = 0;
+            if (idx > 0) {
+                if (FILE* f = fopen(fontPaths[idx - 1], "rb")) {
+                    fseek(f, 0, SEEK_END);
+                    size = ftell(f);
+                    fseek(f, 0, SEEK_SET);
+                    ttf = size > 0 && size <= (8l << 20) ? static_cast<uint8_t*>(malloc(size_t(size))) : nullptr;
+                    if (ttf && fread(ttf, 1, size_t(size), f) != size_t(size)) {
+                        free(ttf);
+                        ttf = nullptr;
+                    }
+                    fclose(f);
+                }
+                if (!ttf) plat::log("font: cannot read %s, using the original", fontPaths[idx - 1]);
+            }
+            for (const Slot& s : slots)
+                if (!ttf || !s.f->loadTtf(*fontPak, s.name, ttf, int(size))) s.f->load(*fontPak, s.name);
+            free(ttf);
+            char p[256];
+            snprintf(p, sizeof p, "%smods.ini", plat::dataDir());
+            if (FILE* f = fopen(p, "w")) {
+                fprintf(f, "font=%d\n", idx);
+                fclose(f);
+            }
+            plat::log("mods: font %d (%s), %u ms", idx, idx > 0 ? fontPaths[idx - 1] : "original",
+                      unsigned((plat::timeUs() - t0) / 1000));
+        };
+        char p[256];
+        snprintf(p, sizeof p, "%smods.ini", plat::dataDir());
+        int idx = 0;
+        if (FILE* f = fopen(p, "r")) {
+            char line[64];
+            while (fgets(line, sizeof line, f))
+                if (!strncmp(line, "font=", 5)) idx = atoi(line + 5);
+            fclose(f);
+        }
+        if (idx < 0 || idx > sv.fontCount) idx = 0;  // that file is gone: the original
+        sv.modFont = idx;
+        plat::log("mods: %d TrueType fonts available", sv.fontCount);
+        sv.applyModFont();
+    }
     if (const char* e = getenv("FTLPSP_SANDBOX")) sv.runMode = atoi(e) == 0;
     if (const char* e = getenv("FTLPSP_SEED")) {
         sv.runSeed = uint64_t(atoll(e));
@@ -4920,7 +5016,16 @@ int main(int, char**) {
     plat::InputState in;
     while (!plat::shouldQuit()) {
         plat::pollInput(in);
+#ifdef __vita__
+        // Select + Start: MODS menu (the system's PS button quits on the Vita).
+        if (mode == 0 && (in.held & plat::BTN_SELECT) && (in.held & plat::BTN_START) &&
+            (in.pressed & (plat::BTN_SELECT | plat::BTN_START))) {
+            sv.openMods();
+            in.pressed &= ~(plat::BTN_SELECT | plat::BTN_START);
+        }
+#else
         if ((in.held & plat::BTN_START) && (in.held & plat::BTN_SELECT)) break;
+#endif
         if (sv.quitRequested) break;  // main menu: Quit
         if (mode != 0 && (in.pressed & plat::BTN_SELECT)) mode = 0;  // dev screens: Select returns
         if (mode == 0 && sv.wantMode) {
@@ -4940,6 +5045,7 @@ int main(int, char**) {
             sv.in = in;
             sv.fps = fps;
             sv.update();
+            if (!sv.menuOpen && sv.modFont != sv.appliedFont) sv.applyModFont();  // MODS closed with a new font picked
             sv.draw();
             core::mem::setScene(sv.memScene());
         }

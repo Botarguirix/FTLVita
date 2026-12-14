@@ -46,6 +46,8 @@ public:
     int hovered() const { return hover_; }  // index into targets, -1 none
     void setCursor(float x, float y) { cx_ = x; cy_ = y; lockKind_ = TargetKind::None; lockId_ = -1; }
     void setCursorSpeed(float pxPerFrame) { speed_ = pxPerFrame; }
+    // Select is part of a chord handled elsewhere (MODS): its release must not open the pause menu.
+    void cancelSelectTap() { selectChord_ = true; }
     // What the D-pad jumps between. L tap (press+release alone) toggles Rooms <-> Doors and puts the cursor on the nearest target of the new kind (always on the own ship).
     // L means own ship: releasing L after any use without R brings the cursor back to the own ship
     // (also while aiming, where R then returns the D-pad to the enemy).

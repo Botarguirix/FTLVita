@@ -26,6 +26,9 @@ struct Texture {
 };
 
 bool loadTexture(const core::Pak& pak, const char* name, Texture& out);
+// Texture made in memory (TTF font pages): premultiplied RGBA8, w x h. `hd` (optional, hw x hh) is the same
+// image at a higher density, used in the Vita view. Takes ownership of `rgba` (malloc'd); `hd` is copied.
+bool textureFromRgba(Texture& out, int w, int h, uint8_t* rgba, int hw = 0, int hh = 0, const uint8_t* hd = nullptr);
 void freeTexture(Texture& t);
 // Bounding box of the pixels with alpha >= 16 inside [u0,u1) x [v0,v1) (stored pixels). Reads the
 // texture memory kept in RAM (no GPU). Returns false if that part is fully transparent.

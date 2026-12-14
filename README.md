@@ -15,7 +15,19 @@ se mantiene en [LICENSE](LICENSE). Lo que añade este fork es la capa de platafo
 - Dos vistas, a elegir en **Options → Display** (se aplica al reiniciar):
   - **Vita (HD)**: el arte de tu copia de Steam al doble de resolución que en la PSP, nítido en los 960×544.
   - **PSP**: el arte de la versión de PSP (480×272) ampliado al doble.
-  El texto usa todavía la fuente de la PSP en las dos.
+- Menú **MODS** con **Select + Start** (en el título o jugando):
+  - **Font**: la fuente original o cualquiera de las 15 incluidas (Izquierda/Derecha elige, X aplica). El juego
+    conserva los anchos y alturas de la fuente original, así que ningún texto se mueve de sitio. Los caracteres que
+    una fuente no tiene se dibujan con la original. Puedes añadir tus propias `.ttf` en `ux0:data/FTLPSP/fuentes/`.
+  - **Display**: la misma opción de vista de arriba.
+
+### Fuentes incluidas
+
+Audiowide, Bitcount Double, Handjet, Jersey 10, Jersey 15, Micro 5, Orbitron, Pixelify Sans, Press Start 2P, Quantico,
+Share Tech Mono, Silkscreen, Tiny5, VT323 y Workbench, todas con la licencia
+[SIL Open Font License 1.1](https://openfontlicense.org). Gracias a sus autores. Los avisos de copyright están en
+[`res/fuentes/LICENCIAS.md`](res/fuentes/LICENCIAS.md) y el texto de cada licencia en `res/fuentes/licencias/`
+(también dentro del VPK). Se dibujan con [stb_truetype](https://github.com/nothings/stb) (dominio público).
 
 ### Instalación
 

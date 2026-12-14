@@ -154,6 +154,43 @@ bool inkRect(const Texture& t, int u0, int v0, int u1, int v1, int& x0, int& y0,
     return true;
 }
 
+bool textureFromRgba(Texture& out, int w, int h, uint8_t* rgba, int hw, int hh, const uint8_t* hd) {
+    out = Texture{};
+    auto pow2 = [](int v) { int p = 8; while (p < v) p <<= 1; return p; };
+    plat::TexDesc d{};
+    d.psm = plat::PSM_8888;
+    d.swizzled = false;
+    d.w = uint16_t(w);
+    d.h = uint16_t(h);
+    d.tw = uint16_t(pow2(w));
+    d.th = uint16_t(pow2(h));
+    d.bufW = uint16_t(w);
+    d.bufH = uint16_t(h);
+    d.pixels = rgba;
+    plat::TexDesc big{};
+    if (hd && plat::hdTextures()) {
+        big = d;
+        big.w = big.bufW = uint16_t(hw);
+        big.h = big.bufH = uint16_t(hh);
+        big.tw = uint16_t(pow2(hw));
+        big.th = uint16_t(pow2(hh));
+        big.pixels = hd;
+        d.hd = &big;
+    }
+    out.handle = plat::createTexture(d);
+    if (!out.handle) {
+        free(rgba);
+        return false;
+    }
+    out.psm = plat::PSM_8888;
+    out.w = out.origW = uint16_t(w);
+    out.h = out.origH = uint16_t(h);
+    out.bytes = uint32_t(w) * h * 4;
+    out.mem = nullptr;  // no PAK header: inkRect does not apply
+    free(rgba);
+    return true;
+}
+
 void freeTexture(Texture& t) {
     if (t.handle) plat::destroyTexture(t.handle);
     free(t.mem);
