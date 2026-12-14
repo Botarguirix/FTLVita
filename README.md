@@ -1,3 +1,47 @@
+# FTLVita: FTL-PSP en PS Vita
+
+Este repositorio lleva **[FTL-PSP](https://github.com/Monk1mmmmm/ftl-psp) a la PS Vita**. Todo el juego (motor,
+reglas, interfaz, conversor de datos) es obra de **[Monk1mmmmm](https://github.com/Monk1mmmmm)**, que hizo una
+reimplementación limpia y excelente de FTL para la PSP; su historial de commits está íntegro aquí y su licencia MIT
+se mantiene en [LICENSE](LICENSE). Lo que añade este fork es la capa de plataforma de la Vita
+(`src/platform/vita/`) y los ajustes necesarios para ella. Si te gusta, da una estrella al proyecto original.
+
+**No incluye datos del juego.** Hace falta tu propia copia de FTL: Faster Than Light 1.6.x.
+
+### Estado en la Vita (probado en una PCH-1101, firmware 3.65 con HENkaku)
+
+- 60 fps estables, menú en ~7 s, unos 6 MB de memoria en una partida.
+- Imagen, mandos, música y efectos, y guardado de partidas funcionan.
+- Vista actual: la pantalla de 480×272 de la PSP ampliada al doble (960×544).
+
+### Instalación
+
+1. Convierte tu `ftl.dat` igual que para la PSP (sección *Install with the offline converter* más abajo o la
+   [página del conversor](https://monk1mmmmm.github.io/ftl-psp/)). Necesitas `FTLPSP.PAK` y el ejecutable del juego
+   del que salió (`FTLGame.exe` en Windows).
+2. Copia los dos a `ux0:data/FTLPSP/` en la Vita.
+3. Instala `FTLVita.vpk` con VitaShell. Hace falta `ur0:data/libshacccg.suprx` (el compilador de shaders que usan
+   todos los juegos con vitaGL).
+
+Las partidas se guardan en `ux0:data/FTLPSP/SAVEDATA/` y el registro en `ux0:data/FTLPSP/log.txt`.
+
+### Compilar para la Vita
+
+Con [VitaSDK](https://vitasdk.org) y vitaGL instalados:
+
+```
+cmake -S . -B build/vita -G Ninja -DCMAKE_TOOLCHAIN_FILE=$VITASDK/share/vita.toolchain.cmake -DCMAKE_BUILD_TYPE=Release
+cmake --build build/vita     # → build/vita/FTLVita.vpk
+```
+
+Para pruebas, `ux0:data/FTLPSP/env.txt` admite las mismas variables `FTLPSP_*` que la versión de escritorio
+(`FTLPSP_PRESS`, `FTLPSP_FRAMES`...). `FTLPSP_DEVSHIPS=1` reactiva el atajo de desarrollo Select + L/R para cambiar de
+nave, desactivado en la Vita porque empieza una partida nueva y sobrescribe la guardada.
+
+---
+
+*A continuación, el README original de FTL-PSP.*
+
 # FTL-PSP
 
 A fan reimplementation of the *FTL: Faster Than Light* engine (1.6.x with Advanced Edition) for the
