@@ -99,6 +99,8 @@ Las partidas están en `ux0:data/FTLPSP/SAVEDATA/` y el registro en `ux0:data/FT
 
 ### Controles
 
+![Mapa de controles de PS Vita / PS Vita control map](docs/controls.png)
+
 Son los de FTL-PSP: el mando se reparte en capas con L y R (L = tu nave, R = nave enemiga y armas, L + R = acciones de
 nave). La lista completa está en [docs/controls.md](docs/controls.md). Resumen:
 
@@ -226,6 +228,8 @@ Saves are in `ux0:data/FTLPSP/SAVEDATA/` and the log is `ux0:data/FTLPSP/log.txt
 | ~1 s pause when loading a save | Expected for now (the PAK is read on the main thread) |
 
 ### Controls
+
+![Mapa de controles de PS Vita / PS Vita control map](docs/controls.png)
 
 They are FTL-PSP's: the pad is split into layers with L and R (L = your ship, R = enemy ship and weapons, L + R = ship
 actions). The full list is in [docs/controls.md](docs/controls.md). Summary:
