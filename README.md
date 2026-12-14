@@ -8,6 +8,8 @@
 > [FTL-PSP](https://github.com/Monk1mmmmm/ftl-psp).** / **All the credit for the game goes to
 > [Monk1mmmmm](https://github.com/Monk1mmmmm) and their project [FTL-PSP](https://github.com/Monk1mmmmm/ftl-psp).**
 
+![Mapa de controles de PS Vita / PS Vita control map](docs/controls.png)
+
 | | |
 |---|---|
 | ![Título / Title](docs/screenshots/title.png) | ![Hangar](docs/screenshots/hangar.png) |

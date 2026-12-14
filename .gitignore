@@ -23,3 +23,4 @@ __pycache__/
 log.txt
 /tools/native/build/
 !/docs/screenshots/*.png
+!docs/controls.png
