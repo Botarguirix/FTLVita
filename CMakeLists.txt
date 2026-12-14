@@ -136,6 +136,7 @@ elseif(VITASDK)
   if(EXISTS "${CMAKE_SOURCE_DIR}/local/livearea/icon0.png")
     set(LA ${CMAKE_SOURCE_DIR}/local/livearea)
     set(VITA_ART FILE ${LA}/icon0.png sce_sys/icon0.png
+      FILE ${LA}/pic0.png sce_sys/pic0.png
       FILE ${LA}/bg0.png sce_sys/livearea/contents/bg0.png
       FILE ${LA}/startup.png sce_sys/livearea/contents/startup.png
       FILE ${LA}/template.xml sce_sys/livearea/contents/template.xml)
