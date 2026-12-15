@@ -110,6 +110,16 @@ void Run::start(const data::Blueprints& bps, const data::EventDb& ev, const data
     nextSectors_.clear();
     nextNodes_.clear();
     genSector(tree_.nodes()[0].name);
+    if (tutorial) {
+        for (Beacon& b : beacons_) {
+            b.nebula = b.store = b.distress = b.quest = b.exit = false;
+            b.env.clear();
+        }
+        tutorialJumpOk = false;
+        devSkipped = true;  // no records, achievements or unlocks
+        phase_ = Phase::Map;
+        return;
+    }
     snapshot(Pending::SectorStart);
     enterSectorStart();
 }
@@ -132,7 +142,7 @@ constexpr int kSaveVersion = 1;
 }
 
 void Run::snapshot(Pending p) {
-    if (!player_) return;
+    if (!player_ || tutorial) return;
     updateCrewBest();
     core::SaveWriter w;
     w.key("ftlpsp_save").i(kSaveVersion);
@@ -623,7 +633,7 @@ bool Run::canJump(int b) const {
 bool Run::pilotMissing() const { return player_ && !player_->pilotReady(); }
 
 bool Run::jump(int b) {
-    if (!canJump(b)) return false;
+    if (!canJump(b) || (tutorial && !tutorialJumpOk)) return false;
     --fuel;
     player_->clearPowerLimits();  // event status effects only last at their beacon
     fleetX_ += fleetStep(b);
@@ -960,6 +970,11 @@ void Run::arrive() {
     hostile_ = false;
     enemyStatus_.clear();
     Beacon& b = beacons_[size_t(cur_)];
+    if (tutorial) {
+        b.visited = true;
+        setupTutorialFight();
+        return;
+    }
     b.distress = false;  // answered by visiting it: the marker goes away
     if (finalSector() && cur_ == flagship_ && bossPhase_ <= 3) {
         b.visited = true;
@@ -1097,6 +1112,48 @@ bool Run::reqMet(const data::ChoiceDef& c) const {
         return false;
     }
     return owned(c.req);
+}
+
+// The tutorial's pirate: two shield layers, a single laser that our one layer stops, little hull.
+void Run::setupTutorialFight() {
+    const data::ShipBlueprint* base = nullptr;
+    for (const std::string& n : bps_->enemyShips()) {  // a Rebel hull reads as a pirate
+        const data::ShipBlueprint* bp = bps_->ship(n.c_str());
+        if (bp && !bp->layout.empty() && bp->system(data::SYS_SHIELDS) && bp->system(data::SYS_WEAPONS) &&
+            bp->system(data::SYS_PILOT) && n.compare(0, 5, "BOSS_") != 0 && n.find("AUTO") == std::string::npos) {
+            if (!base) base = bp;
+            if (n.compare(0, 5, "REBEL") == 0) {
+                base = bp;
+                break;
+            }
+        }
+    }
+    if (!base) return;
+    enemyBp_ = *base;
+    enemyBp_.health = 10;
+    enemyBp_.classId.clear();
+    enemyBp_.classText = "Pirate";
+    enemyBp_.maxPower = 12;
+    enemyBp_.weapons.assign(1, "LASER_BURST_1");
+    enemyBp_.drones.clear();
+    enemyBp_.augments.clear();
+    enemyBp_.weaponLoad.clear();
+    enemyBp_.droneLoad.clear();
+    enemyBp_.weaponSlots = 1;
+    enemyBp_.crewCount = 2;
+    enemyBp_.crewClass = "human";
+    enemyBp_.crewClasses.clear();
+    for (data::ShipSystemDef& s : enemyBp_.systems) {
+        if (s.id == data::SYS_SHIELDS) s.power = 4, s.start = true;
+        else if (s.id == data::SYS_WEAPONS) s.power = 2, s.start = true;
+        else if (s.id != data::SYS_PILOT && s.id != data::SYS_ENGINES && s.id != data::SYS_OXYGEN) s.start = false;
+    }
+    encounter_ = nullptr;
+    hostile_ = true;
+    combatLoaded_ = false;
+    surrenderAt_ = escapeAt_ = -1;
+    surrenderOffered_ = escaping_ = false;
+    phase_ = Phase::Combat;
 }
 
 void Run::setupEncounter(const std::string& shipName, bool hostile) {
@@ -1890,6 +1947,11 @@ bool Run::tickCombat(float dt, Battle& battle, Ship& enemy) {
         phase_ = Phase::GameOver;
         evText_ = r == R::PlayerDestroyed ? uiText("gameover_blowup", "Your ship was destroyed.")
                                            : uiText("gameover_crew", "All crewmembers have died.");
+        return true;
+    }
+    if (tutorial && (r == R::EnemyDestroyed || r == R::EnemyCrewDead)) {
+        hostile_ = false;
+        phase_ = Phase::Map;
         return true;
     }
     if (bossFight_) {

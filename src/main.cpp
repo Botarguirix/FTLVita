@@ -33,6 +33,7 @@
 #include "game/enemy_gen.h"
 #include "game/profile.h"
 #include "game/run.h"
+#include "game/tutorial.h"
 #include "game/ship_view.h"
 #include "ui/run_ui.h"
 #include "ui/credits.h"
@@ -511,6 +512,11 @@ struct ShipViewer {
     }
 
     void startRun() {
+        if (run.tutorial && runStarted && runUi.wantNewRun) {  // RESTART inside the tutorial
+            startTutorial();
+            return;
+        }
+        run.tutorial = false;
         if (!runStarted && allowContinue && runMode) {
             allowContinue = false;
             if (continueRun()) return;
@@ -558,6 +564,231 @@ struct ShipViewer {
             if (!done && atoi(e) != 0) run.devEndRun(atoi(e) == 2);
             done = true;
         }
+    }
+
+    // ---- Tutorial (game/tutorial.h) ----
+    int tutStep = 0;
+
+    void startTutorial() {
+        const data::ShipBlueprint* bp = bps.ship("PLAYER_SHIP_TUTORIAL");
+        if (!bp || !events) return;
+        allowContinue = false;
+        title = false;
+        runMode = runStarted = true;
+        ship.releaseTextures();
+        cache.trim(texBudget);
+        sim.setSide(0);
+        sim.seedNames(runSeed);
+        ok = ship.load(pak, anims, bps, *bp, cache) && sim.init(*bp, ship.layout(), &bps);
+        if (!ok) return;
+        loaded = cur;
+        for (int i = sim.crewCount(); i < 3; ++i) sim.addCrewMember("human");
+        while (sim.system(data::SYS_ENGINES) && sim.system(data::SYS_ENGINES)->power > 0 && sim.powerDown(data::SYS_ENGINES)) {}
+        newRunCrew.clear();
+        power.layout(sim);
+        battle.stop();
+        enemyOk = false;
+        cancelAim();
+        paused = false;
+        menuOpen = false;
+        runUi.mapOpen = runUi.shipOpen = runUi.wantNewRun = runUi.newHighScore = false;
+        run.shipName = bp->name;
+        run.shipDisplayName.clear();
+        run.tutorial = true;
+        run.difficulty = game::Run::kNormal;
+        run.start(bps, *events, text, &sim, runSeed++);
+        ach.reset();
+        lastRunPhase = run.phase();
+        lastCrewCount = -1;
+        tutStep = 0;
+    }
+
+    // Room with an airlock that holds no system, as low on the ship as possible (starboard).
+    int tutFireRoom() const {
+        const data::ShipLayout& l = sim.layout();
+        int best = -1, bestY = -1000;
+        for (int d = 0; d < l.doorCount; ++d) {
+            const data::Door& dr = l.doors[d];
+            const int r = dr.roomA < 0 ? dr.roomB : dr.roomB < 0 ? dr.roomA : -1;
+            const data::Room* room = r >= 0 ? l.room(r) : nullptr;
+            if (room && !sim.systemInRoom(r) && room->y > bestY) best = r, bestY = room->y;
+        }
+        return best;
+    }
+    bool tutAirlockOpen() const {
+        const data::ShipLayout& l = sim.layout();
+        for (int d = 0; d < l.doorCount; ++d)
+            if ((l.doors[d].roomA < 0 || l.doors[d].roomB < 0) && sim.doorOpen(d)) return true;
+        return false;
+    }
+    int tutWeapon(const char* name) const {
+        const auto& ws = sim.weapons();
+        for (int i = 0; i < int(ws.size()); ++i)
+            if (ws[size_t(i)].bp->name == name) return i;
+        return -1;
+    }
+
+    void tutEnter(int step) {
+        tutStep = step;
+        plat::log("tutorial: step %d", step);
+        const game::SystemState* eng = sim.system(data::SYS_ENGINES);
+        switch (step) {
+            case game::kTutDamage1:
+                if (eng) sim.damageSystemInRoom(eng->room, 2);
+                sim.damageHull(2);
+                break;
+            case game::kTutFire: sim.startFire(tutFireRoom()); break;
+            case game::kTutDamage6: run.tutorialJumpOk = true; break;
+            case game::kTutCombat0:
+                paused = false;
+                for (int i = 0; i < int(sim.weapons().size()); ++i) sim.setWeaponPowered(i, false);
+                break;
+            case game::kTutCombat4:
+                sim.addWeapon(bps.weapon("MISSILES_2_PLAYER"));
+                run.shipChanged = true;
+                break;
+            case game::kTutInventory1:
+                run.cargo.push_back("BEAM_2");
+                paused = false;
+                break;
+            case game::kTutUpgrades1: run.scrap += 120; break;
+            default: break;
+        }
+    }
+
+    bool tutDone() const {
+        const game::SystemState* eng = sim.system(data::SYS_ENGINES);
+        const game::SystemState* wpn = sim.system(data::SYS_WEAPONS);
+        const auto& ws = sim.weapons();
+        switch (tutStep) {
+            case game::kTutPower2: return eng && eng->power > 0;
+            case game::kTutDamage2:
+                for (int i = 0; i < sim.crewCount(); ++i)
+                    if (ship.selected(i)) return true;
+                return false;
+            case game::kTutDamage3:
+                for (int i = 0; eng && i < sim.crewCount(); ++i)
+                    if (sim.crew(i).room == eng->room) return true;
+                return false;
+            case game::kTutDamage4: return eng && eng->damage == 0;
+            case game::kTutFire: return tutAirlockOpen() || sim.fireCount() == 0;
+            case game::kTutFireEnd: return sim.fireCount() == 0;
+            case game::kTutDamage6: return sim.pilotReady() && eng && eng->power > 0;
+            case game::kTutDamage7: return runUi.mapOpen;
+            case game::kTutStarMap: return enemyOk;
+            case game::kTutCombat0: return paused;
+            case game::kTutCombat1: return !ws.empty() && ws[0].powered;
+            case game::kTutCombat2: return !paused && !ws.empty() && ws[0].targetRoom >= 0;
+            case game::kTutCombat4: {
+                const game::SystemState* sh = enemyOk ? enemy.system(data::SYS_SHIELDS) : nullptr;
+                return sh && sh->damage > 0;
+            }
+            case game::kTutCombat46: return !enemyOk;
+            case game::kTutInventory1:
+            case game::kTutCombat5: return runUi.shipOpen;
+            case game::kTutInventory2: return tutWeapon("BEAM_2") >= 0 && !runUi.shipOpen;
+            case game::kTutUpgrades12: return wpn && wpn->capacity >= 3 && !runUi.shipOpen;
+            case game::kTutUpgrades2: {
+                const int i = tutWeapon("BEAM_2");
+                return i >= 0 && ws[size_t(i)].powered;
+            }
+            default: return false;
+        }
+    }
+
+    // True while the game must wait for the player to read (X continues).
+    bool tutUpdate() {
+        if (!run.tutorial || !run.active()) return false;
+        // Nothing can end the tutorial early.
+        if (sim.hull() < 10) sim.repairHull(10);
+        for (int i = 0; i < sim.crewCount(); ++i)
+            if (sim.crew(i).alive && sim.crew(i).hp < 30) sim.crewMut(i).hp = 100;
+        if (tutStep > game::kTutStarMap && tutStep < game::kTutInventory1 && !enemyOk) tutEnter(game::kTutInventory1);
+        if (!game::tutText(tutStep).wait) {
+            const bool tap = in.touchPressed != 0;
+            if (in.pressed & plat::BTN_SELECT) apply(ui::Command{ui::Cmd::OpenMenu, 0, 0});
+            else if ((in.pressed & plat::BTN_CROSS) || tap) {
+                sfx("confirmBeep");
+                if (tutStep == game::kTutDone) {
+                    run.tutorial = false;
+                    enterTitle();
+                } else {
+                    tutEnter(tutStep + 1);
+                }
+            }
+            return true;
+        }
+        if (tutDone()) tutEnter(tutStep + 1);
+        return false;
+    }
+
+    // Blinking frames where the original draws its arrows.
+    void tutBox(float x, float y, float w, float h) {
+        const uint32_t c = rgba(255, 215, 60);
+        batch.rect(int(x) - 2, int(y) - 2, int(w) + 4, 2, c);
+        batch.rect(int(x) - 2, int(y + h), int(w) + 4, 2, c);
+        batch.rect(int(x) - 2, int(y), 2, int(h), c);
+        batch.rect(int(x + w), int(y), 2, int(h), c);
+    }
+    void tutSystem(data::SystemId id) {  // the system's column in the power HUD
+        int x0 = plat::kScreenW, y0 = plat::kScreenH, x1 = -1, y1 = -1;
+        bool icon = false;
+        for (int y = 180; y < plat::kScreenH; y += 2)
+            for (int x = 0; x < 268; x += 2)
+                if (power.hit(sim, x, y, &icon) == id) {
+                    x0 = x < x0 ? x : x0, y0 = y < y0 ? y : y0;
+                    x1 = x > x1 ? x : x1, y1 = y > y1 ? y : y1;
+                }
+        if (x1 >= 0) tutBox(float(x0), float(y0), float(x1 - x0 + 2), float(y1 - y0 + 2));
+    }
+    void tutHighlight() {
+        if (runUi.shipOpen || runUi.mapOpen || (int(plat::timeUs() / 400000) & 1)) return;
+        switch (tutStep) {
+            case game::kTutShip2:
+                tutBox(3, 216, 14, 38);  // reactor
+                tutSystem(data::SYS_SHIELDS), tutSystem(data::SYS_ENGINES), tutSystem(data::SYS_MEDBAY);
+                tutSystem(data::SYS_OXYGEN), tutSystem(data::SYS_WEAPONS);
+                break;
+            case game::kTutShip3: tutSystem(data::SYS_PILOT), tutSystem(data::SYS_SENSORS), tutSystem(data::SYS_DOORS); break;
+            case game::kTutShip5: tutBox(3, 4, 196, 38); break;  // hull, shields, resources
+            case game::kTutPower1:
+            case game::kTutPower2:
+            case game::kTutDamage1:
+            case game::kTutDamage5: tutSystem(data::SYS_ENGINES); break;
+            case game::kTutDamage7: tutBox(float(power.ftlX()), float(power.ftlY()), ui::PowerHud::kFtlW, ui::PowerHud::kFtlH); break;
+            case game::kTutCombat1:
+            case game::kTutCombat2: tutBox(268, 222, 51, 32); break;
+            case game::kTutCombat4: tutBox(320, 222, 51, 32); break;
+            default: break;
+        }
+        batch.flush();
+    }
+
+    void tutDraw() {
+        if (!run.tutorial || !run.active() || menuOpen || !font || !small || !icons) return;
+        const game::TutText& tt = game::tutText(tutStep);
+        const char* raw = tt.id ? text.get(tt.id) : tt.own;
+        std::string s = raw ? raw : "";
+        for (size_t at; (at = s.find("\\n")) != std::string::npos;) s.replace(at, 2, " ");  // the XML writes them out
+        const char* body = s.c_str();
+        tutHighlight();
+        const bool low = runUi.shipOpen || runUi.mapOpen;
+        const int w = low ? plat::kScreenW - 16 : 200;
+        const int x = low ? 8 : enemyOk ? 4 : plat::kScreenW - w - 4;
+        const int lines = runUi.drawRich(*small, 0, 0, w - 10, body, 0, true);
+        const int h = lines * runUi.richPitch(*small, body) + 8 + 13 * ((tt.keys ? 1 : 0) + (tt.wait ? 0 : 1));
+        const int y = low ? plat::kScreenH - h - 2 : enemyOk ? 36 : 30;
+        batch.rect(x, y, w, h, rgba(10, 16, 28, 235));
+        batch.rect(x, y, w, 1, rgba(230, 230, 240));
+        batch.rect(x, y + h - 1, w, 1, rgba(230, 230, 240));
+        batch.rect(x, y, 1, h, rgba(230, 230, 240));
+        batch.rect(x + w - 1, y, 1, h, rgba(230, 230, 240));
+        batch.flush();
+        runUi.drawRich(*small, float(x + 5), float(y + 4), w - 10, body, rgba(235, 235, 240));
+        int ly = y + h - 13 * ((tt.keys ? 1 : 0) + (tt.wait ? 0 : 1)) - 3;
+        if (tt.keys) icons->drawRich(*small, float(x + 5), float(ly), tt.keys, rgba(255, 215, 80)), ly += 13;
+        if (!tt.wait) icons->drawRich(*small, float(x + 5), float(ly), "{X} Continue", rgba(130, 230, 130));
+        batch.flush();
     }
 
     // Drops a pending aim (weapon, beam, hack, teleport, mind control).
@@ -1943,7 +2174,7 @@ struct ShipViewer {
                 if (run.phase() == P::Map && lastRunPhase != P::Map) run.snapshot();
                 if (run.phase() == P::GameOver) {
                     run.saveReady = false;
-                    if (lastRunPhase != P::GameOver) {
+                    if (lastRunPhase != P::GameOver && !run.tutorial) {
                         deleteSave();
                         recordRunEnd();
                         if (run.won() && !run.devSkipped) {  // flagship destroyed: unlock chain, Crystal, achievements
@@ -1966,6 +2197,11 @@ struct ShipViewer {
                 run.shipChanged = false;
             }
             if (run.wantsCombat()) startRunCombat();
+            if (tutUpdate()) {
+                computeView();
+                return;
+            }
+            if (title) return;
             {  // FTLPSP_OPENMAP=1: open the star map once the first dialog is over (screenshots only)
                 static const bool openMap = getenv("FTLPSP_OPENMAP") != nullptr;
                 if (openMap && run.phase() == game::Run::Phase::Map && t > 3.0f) runUi.mapOpen = true;
@@ -2699,6 +2935,7 @@ struct ShipViewer {
                 settings->save();
                 break;
             case kSaveGame:
+                if (run.tutorial) { say("Not available in the tutorial"); break; }
                 if (runBlob.empty()) break;
                 listSaveBlob = runBlob;
                 listSaveTitle = runTitle;
@@ -4396,7 +4633,7 @@ struct ShipViewer {
     }
     bool titleEnabled(int b) const {
         if (b == kTContinue) return titleHasSave;
-        return b != kTTutorial;  // not implemented yet (M10)
+        return true;
     }
     void enterTitle() {
         titleHasSave = !game::Run::savedShip(runBlob).empty();
@@ -4466,6 +4703,7 @@ struct ShipViewer {
                 break;
             case kTLoad: wantListLoad = true; break;  // the system save list (pumpSaves)
             case kTNewGame: openHangar(); break;
+            case kTTutorial: startTutorial(); break;
             case kTStats: openScores(false); break;
             case kTCredits: openCredits(false); break;
             case kTOptions: openTitlePage(Page::Settings); break;
@@ -4679,6 +4917,7 @@ struct ShipViewer {
             runUi.draw(run, batch, sim);
             batch.flush();
             if (runUi.dimsHud(run)) drawHullRow();
+            tutDraw();
         }
         if (menuOpen) {
             drawMenu();

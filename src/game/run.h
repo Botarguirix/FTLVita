@@ -88,6 +88,10 @@ public:
     int difficulty = kNormal;
     static const char* difficultyName(int d) { return d == kEasy ? "Easy" : d == kHard ? "Hard" : "Normal"; }
     bool active() const { return player_ != nullptr; }
+    // Tutorial (game/tutorial.h): set before start(). No events or saves; the first jump meets a
+    // scripted pirate.
+    bool tutorial = false;
+    bool tutorialJumpOk = false;
     const Ship* player() const { return player_; }
     const std::string& environment() const { static const std::string none; return cur_ >= 0 ? beacons_[size_t(cur_)].env : none; }
     const std::string& environmentTarget() const { static const std::string none; return cur_ >= 0 ? beacons_[size_t(cur_)].envTarget : none; }
@@ -332,6 +336,7 @@ private:
     bool reqMet(const data::ChoiceDef& c) const;
     void previewChoice(const data::ChoiceDef& c, ChoiceView& v) const;
     void setupEncounter(const std::string& shipName, bool hostile);
+    void setupTutorialFight();
     void genStore();
     bool canInstall(const data::ShipSystemDef& d) const;
     int questBeacon();  // random beacon that can take a quest, -1 = none

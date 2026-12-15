@@ -188,7 +188,7 @@ Your existing `run.sav` / `profile.sav` are moved over automatically on the firs
 ## Main menu, item names, HULL label, D-pad beside rule — copy EBOOT.PBP (PAK unchanged)
 
 - Boot shows the main menu (title art, title music). Up/Down moves the yellow highlight (with a
-  beep), X selects. Tutorial and Credits are grey (not implemented yet).
+  beep), X selects.
 - CONTINUE is lit only when there is a saved run, and is then pre-selected; it resumes the run.
 - NEW GAME opens the ship list; picking a ship starts a new run (replaces the saved one).
   Circle backs out to the main menu.
@@ -560,3 +560,18 @@ Use Menu ▸ Developer ▸ "Start fire / Breach / Damage system in last room" (l
 - Sounds: fire / extinguish / repair / air leak / brawl loops, boarding alarm, pulsar, flare, asteroid hits, deaths.
 - Crew skills: ship screen card, power HUD manning heads (outline / white / green+star / gold+2 stars).
 - Ship upgrades locked during battle. Hangar locked ships show achievement progress. Map: "Flagship stage" text and SECTOR label.
+
+## Tutorial — main menu TUTORIAL (UNVERIFIED on the console)
+
+- TUTORIAL starts a practice run on the Kestrel (3 crew): no events, no saving, no records. The step
+  order and texts are the game's own ("PC" order of data/tutorial.xml); steps about mouse and keyboard
+  use our button wording, with the buttons in yellow under the text and a blinking yellow frame where
+  the original points an arrow.
+- Steps that only explain end with "X Continue" (the game waits; the touch screen also continues).
+  SELECT opens the pause menu at any time (MAIN MENU leaves, RESTART restarts the tutorial).
+- Order: ship intro, power the engines, engines + hull damaged (select crew, send them to the engine
+  room), airlock fire (open its door), pilot, star map and jump (only allowed after the damage steps),
+  pirate fight (pause, power weapon, aim; Artemis missile at the shields; kill it), loot goes to cargo,
+  ship screen (swap weapons, upgrade weapons to 3 with 120 scrap), power the new weapon, done.
+- The hull never drops below 10 and crew never below 30 hp during the tutorial. Nothing is written to
+  the saved run, the profile or the stats.
