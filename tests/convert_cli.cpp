@@ -12,6 +12,7 @@ int main(int argc, char** argv) {
         if (!strcmp(argv[i], "--only") && i + 1 < argc) o.only = argv[++i];
         else if (!strcmp(argv[i], "--no-hd")) o.hd = false;
         else if (!strcmp(argv[i], "--no-music")) o.noMusic = true;
+        else if (!strcmp(argv[i], "--threads") && i + 1 < argc) o.threads = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--rate") && i + 1 < argc) o.audioRate = atoi(argv[++i]);
     }
     int last = -1; std::string lastStage;

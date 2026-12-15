@@ -5146,6 +5146,12 @@ bool firstRunConvert(const char* dir) {
         const uint64_t now = plat::timeUs();
         if (now - lastDraw < 120000 && done != 0) return true;
         lastDraw = now;
+        static uint64_t lastLog = 0;
+        if (now - lastLog > 20000000) {  // heap trend, for crash analysis
+            lastLog = now;
+            plat::log("convert: %s %d/%d, heap used %u KB, free %u KB", stage, done, total, unsigned(plat::heapUsedBytes() / 1024),
+                      unsigned(plat::freeMemBytes() / 1024));
+        }
         // images dominate the time, then audio
         float base = 0, span = 0.04f;
         const char* label = "Reading data and fonts";
@@ -5162,6 +5168,7 @@ bool firstRunConvert(const char* dir) {
     plat::log("convert: ok=%d entries=%u bytes=%llu errors=%u, %u s", int(r.ok), unsigned(r.entries), (unsigned long long)r.bytes, unsigned(r.errors.size()),
               unsigned((plat::timeUs() - t0) / 1000000));
     for (size_t i = 0; i < r.errors.size() && i < 20; ++i) plat::log("convert: error %s", r.errors[i].c_str());
+    for (size_t i = r.errors.size() > 20 ? r.errors.size() - 5 : r.errors.size(); i < r.errors.size(); ++i) plat::log("convert: last error %s", r.errors[i].c_str());
     if (!r.ok || rename(part, out) != 0) {
         remove(part);
         char msg[512];
@@ -5170,6 +5177,8 @@ bool firstRunConvert(const char* dir) {
         fatalScreen(msg);
         return false;
     }
+    // The PAK has everything the game needs; ftl.dat (280 MB) is no longer used. FTLGame.exe stays (owner check).
+    if (o.only.empty() && remove(dat) == 0) plat::log("convert: removed ftl.dat to free 280 MB");
     return true;
 }
 #endif

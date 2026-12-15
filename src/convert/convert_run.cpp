@@ -6,6 +6,11 @@
 #include <cstring>
 #include <map>
 #include <set>
+#include <memory>
+#include <atomic>
+#include "convert/convert_mutex.h"
+#include <pthread.h>
+#include <time.h>
 
 #include "convert/convert_dat.h"
 #include "convert/convert_img.h"
@@ -323,6 +328,20 @@ bool convertFont(const std::vector<uint8_t>& d, std::vector<uint8_t>& fnt, std::
 
 // ------------------------------------------------------------------------------------------ images
 
+// Big images (a 1280x720 background needs ~60 MB of working copies, HD ones more) are converted one at a time:
+// three of them together exhaust the Vita's 96 MiB heap, the small ones run beside them.
+Mutex g_bigMu;
+struct BigGuard {
+    bool on;
+    explicit BigGuard(bool b) : on(b) { if (on) g_bigMu.lock(); }
+    ~BigGuard() { if (on) g_bigMu.unlock(); }
+};
+uint32_t pngPixels(const std::vector<uint8_t>& raw) {  // IHDR width * height, 0 if not a PNG
+    if (raw.size() < 24 || memcmp(raw.data(), "\x89PNG", 4)) return 0;
+    auto be = [&](size_t o) { return uint32_t(raw[o]) << 24 | uint32_t(raw[o + 1]) << 16 | uint32_t(raw[o + 2]) << 8 | raw[o + 3]; };
+    return be(16) * be(20);
+}
+
 struct ImgJob { std::string name; double scale; Grid grid; };
 
 bool convertImage(const FtlDat& dat, const ImgJob& j, const std::set<std::string>& synth, std::vector<uint8_t>& payload, std::string& err) {
@@ -330,6 +349,7 @@ bool convertImage(const FtlDat& dat, const ImgJob& j, const std::set<std::string
     const bool hd = startsWith(name, kHdPrefix);
     if (hd) name = name.substr(strlen(kHdPrefix));
     Image im;
+    std::unique_ptr<BigGuard> bigGuard;  // held until the function returns
     if (synth.count(name)) {
         if (!composeLoad(dat, name, im)) { err = "cannot compose"; return false; }
     } else {
@@ -337,7 +357,8 @@ bool convertImage(const FtlDat& dat, const ImgJob& j, const std::set<std::string
         if (startsWith(name, kUiFullPrefix)) src = "img/people/" + name.substr(strlen(kUiFullPrefix));
         std::vector<uint8_t> raw;
         if (!dat.read(src, raw)) { err = "read failed"; return false; }
-        if (!decodePng(raw.data(), raw.size(), im)) { err = "png decode failed"; return false; }
+        bigGuard = std::unique_ptr<BigGuard>(new BigGuard(pngPixels(raw) > 300000));
+        if (!decodePng(raw.data(), raw.size(), im)) { err = std::string("png decode failed: ") + (pngFailureReason() ? pngFailureReason() : "?") + " (" + std::to_string(raw.size()) + " bytes)"; return false; }
     }
     const int ow = im.w, oh = im.h;
     Image px;
@@ -357,7 +378,66 @@ bool convertImage(const FtlDat& dat, const ImgJob& j, const std::set<std::string
     return true;
 }
 
+// Runs fn(0..n-1) on `threads` workers; the calling thread (the one that owns the screen) only reports progress.
+// Debug: the job each worker is on (read by the progress callback to find what a crash was converting).
+const char* volatile g_cur[8];
+std::atomic<int> g_slot(0);
+
+struct ParJob {
+    std::function<void(int)>* fn;
+    std::atomic<int>* next;
+    std::atomic<int>* done;
+    std::atomic<bool>* stop;
+    int n;
+};
+
+void* parWorker(void* p) {
+    ParJob* j = static_cast<ParJob*>(p);
+    for (;;) {
+        const int i = j->next->fetch_add(1);
+        if (i >= j->n || j->stop->load()) break;
+        (*j->fn)(i);
+        j->done->fetch_add(1);
+    }
+    return nullptr;
+}
+
+bool parallelFor(int n, int threads, const char* stage, const std::function<bool(const char*, int, int)>& progress,
+                 std::function<void(int)> fn) {
+    std::atomic<int> next(0), done(0);
+    std::atomic<bool> stop(false);
+    ParJob job{&fn, &next, &done, &stop, n};
+    std::vector<pthread_t> th;
+    for (int t = 0; t < threads; ++t) {
+        pthread_attr_t at;
+        pthread_attr_init(&at);
+        pthread_attr_setstacksize(&at, 1024 * 1024);
+        pthread_t id;
+        if (pthread_create(&id, &at, parWorker, &job) == 0) th.push_back(id);
+        pthread_attr_destroy(&at);
+    }
+    if (th.empty()) {  // no threads: do it here
+        parWorker(&job);
+    } else {
+        while (done.load() < n && !stop.load()) {
+            if (progress && !progress(stage, done.load(), n)) stop = true;
+            struct timespec ts = {0, 100 * 1000 * 1000};
+            nanosleep(&ts, nullptr);
+        }
+    }
+    for (pthread_t id : th) pthread_join(id, nullptr);
+    if (progress) progress(stage, done.load(), n);
+    return !stop.load();
+}
+
 }  // namespace
+
+std::string currentJobs() {
+    std::string s;
+    for (int i = 0; i < 8; ++i)
+        if (g_cur[i]) s += std::string(g_cur[i]) + " ";
+    return s;
+}
 
 Result run(const Options& o) {
     Result r;
@@ -415,23 +495,35 @@ Result run(const Options& o) {
     }
     // Audio first: the music decoders want big blocks, and the heap is still unfragmented.
     std::stable_sort(auds.begin(), auds.end(), [](const AudioJob& a, const AudioJob& b) { return a.mode > b.mode; });
-    for (size_t i = 0; i < auds.size(); ++i) {
-        if (!prog("audio", int(i), int(auds.size()))) return r;
-        uint8_t* out = nullptr;
-        std::vector<uint8_t> in;
-        int n = -1;
-        if (dat.read(auds[i].name, in)) n = fa_convert(in.data(), int(in.size()), endsWith(auds[i].name, ".wav"), o.audioRate, auds[i].mode, &out);
-        if (n <= 0) { r.errors.push_back(auds[i].name + ": audio failed (" + std::to_string(n) + ")"); continue; }
-        buf.assign(out, out + n);
-        fa_free(out);
-        pak.add(auds[i].name, auds[i].mode ? TYPE_MUSIC : TYPE_SOUND, buf, auds[i].mode == 0);
-    }
-    for (size_t i = 0; i < imgs.size(); ++i) {
-        if (!prog("images", int(i), int(imgs.size()))) return r;
-        std::string err;
-        if (!convertImage(dat, imgs[i], synth, buf, err)) { r.errors.push_back(imgs[i].name + ": " + err); continue; }
-        pak.add(imgs[i].name, TYPE_TEX, buf, true);
-    }
+    Mutex errMu;
+    auto fail = [&](const std::string& m) {
+        Lock g(errMu);
+        r.errors.push_back(m);
+    };
+    const int nt = o.threads < 1 ? 1 : o.threads;
+    // Music holds ~25 MB per file (ogg + ADPCM + decoder): one at a time on the Vita's 96 MiB heap.
+    if (!parallelFor(int(auds.size()), 1, "audio", o.progress, [&](int i) {
+            uint8_t* out = nullptr;
+            std::vector<uint8_t> in, data;
+            int n = -1;
+            if (dat.read(auds[size_t(i)].name, in))
+                n = fa_convert(in.data(), int(in.size()), endsWith(auds[size_t(i)].name, ".wav"), o.audioRate, auds[size_t(i)].mode, &out);
+            if (n <= 0) { fail(auds[size_t(i)].name + ": audio failed (" + std::to_string(n) + ")"); return; }
+            data.assign(out, out + n);
+            fa_free(out);
+            in.clear();
+            in.shrink_to_fit();
+            pak.add(auds[size_t(i)].name, auds[size_t(i)].mode ? TYPE_MUSIC : TYPE_SOUND, data, auds[size_t(i)].mode == 0);
+        }))
+        return r;
+    if (!parallelFor(int(imgs.size()), nt, "images", o.progress, [&](int i) {
+            g_cur[i & 7] = imgs[size_t(i)].name.c_str();
+            std::string err;
+            std::vector<uint8_t> data;
+            if (!convertImage(dat, imgs[size_t(i)], synth, data, err)) { fail(imgs[size_t(i)].name + ": " + err); return; }
+            pak.add(imgs[size_t(i)].name, TYPE_TEX, data, true);
+        }))
+        return r;
     prog("write", 0, 1);
     r.entries = pak.count();
     r.ok = pak.finish(&r.bytes) && r.errors.empty();

@@ -136,7 +136,8 @@ elseif(VITASDK)
   endforeach()
   # LiveArea art (optional, the user's own files in local/livearea/, never committed).
   set(VITA_ART "")
-  if(EXISTS "${CMAKE_SOURCE_DIR}/local/livearea/icon0.png")
+  option(FTLPSP_LIVEAREA "Include the LiveArea art from local/livearea/ when present (personal builds; never publish)" ON)
+  if(FTLPSP_LIVEAREA AND EXISTS "${CMAKE_SOURCE_DIR}/local/livearea/icon0.png")
     set(LA ${CMAKE_SOURCE_DIR}/local/livearea)
     set(VITA_ART FILE ${LA}/icon0.png sce_sys/icon0.png
       FILE ${LA}/pic0.png sce_sys/pic0.png
@@ -144,7 +145,7 @@ elseif(VITASDK)
       FILE ${LA}/startup.png sce_sys/livearea/contents/startup.png
       FILE ${LA}/template.xml sce_sys/livearea/contents/template.xml)
   endif()
-  vita_create_vpk(FTLVita.vpk FTLP00001 eboot.bin VERSION 00.01 NAME "FTL Vita"
+  vita_create_vpk(FTLVita.vpk FTLP00001 eboot.bin VERSION 00.09 NAME "FTL Vita"
     ${VITA_ART}
     ${VITA_FONT_FILES}
     FILE ${CMAKE_SOURCE_DIR}/res/fuentes/licencias fuentes/licencias)

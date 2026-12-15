@@ -2,6 +2,7 @@
 #pragma once
 #include <cstdint>
 #include <cstdio>
+#include "convert/convert_mutex.h"
 #include <string>
 #include <vector>
 
@@ -24,6 +25,7 @@ public:
 
 private:
     FILE* f_ = nullptr;
+    mutable Mutex m_;  // one FILE*: seek + read are one step
     std::vector<DatEntry> entries_;
 };
 
@@ -42,6 +44,7 @@ public:
 
 private:
     struct Item { std::string name; uint32_t off, size, raw; uint16_t type, flags; };
+    Mutex m_;  // add() may be called from several threads
     FILE* out_ = nullptr;
     uint64_t pos_ = 0;
     std::vector<Item> items_;

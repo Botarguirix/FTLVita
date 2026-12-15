@@ -32,7 +32,7 @@ estrella al [proyecto original](https://github.com/Monk1mmmmm/ftl-psp)**.
 
 **No incluye datos del juego.** Hace falta tu propia copia de FTL 1.6.x; el conversor los saca de tu `ftl.dat`.
 
-**Versión 0.1** · Title ID `FTLP00001` · Estado: jugable a 60 fps; falta una partida completa de prueba.
+**Versión 0.9** · Title ID `FTLP00001` · Estado: jugable a 60 fps; convierte los datos en la propia Vita; falta una partida completa de prueba.
 
 ### 🤖 Proyecto 100 % «vibecoded»
 
@@ -100,8 +100,9 @@ Las partidas están en `ux0:data/FTLPSP/SAVEDATA/` y el registro en `ux0:data/FT
 ### Sin PC: convertir en la propia Vita
 
 En vez de los pasos 2 y 3 puedes copiar a `ux0:data/FTLPSP/` solo `ftl.dat` y `FTLGame.exe`, instalar el VPK y abrirlo.
-La primera vez genera `FTLPSP.PAK` en la consola, con una barra de progreso. Tarda alrededor de 20 minutos, ocurre una
-sola vez y necesita unos 400 MB libres. No cierres la app mientras tanto; si se interrumpe, empieza de nuevo.
+La primera vez genera `FTLPSP.PAK` en la consola, con una barra de progreso. Tarda unos 21 minutos, ocurre una
+sola vez y necesita unos 700 MB libres mientras convierte (`ftl.dat` + el PAK). Al terminar, la app borra `ftl.dat` (280 MB);
+`FTLGame.exe` se queda. No cierres la app mientras tanto; si se interrumpe, empieza de nuevo.
 
 ### Controles
 
@@ -169,7 +170,7 @@ commit history is kept intact and their license is in [LICENSE](LICENSE). If you
 
 **No game data is included.** You need your own copy of FTL 1.6.x; the converter reads it from your `ftl.dat`.
 
-**Version 0.1** · Title ID `FTLP00001` · Status: playable at 60 fps; a full test run is still pending.
+**Version 0.9** · Title ID `FTLP00001` · Status: playable at 60 fps; converts the data on the Vita itself; a full test run is still pending.
 
 ### 🤖 100 % "vibecoded" project
 
@@ -236,8 +237,9 @@ Saves are in `ux0:data/FTLPSP/SAVEDATA/` and the log is `ux0:data/FTLPSP/log.txt
 ### No PC: convert on the Vita
 
 Instead of steps 2 and 3 you can copy only `ftl.dat` and `FTLGame.exe` to `ux0:data/FTLPSP/`, install the VPK and open
-it. On first launch it builds `FTLPSP.PAK` on the console, with a progress bar. It takes around 20 minutes, happens only
-once and needs about 400 MB free. Don't close the app meanwhile; if interrupted, it starts over.
+it. On first launch it builds `FTLPSP.PAK` on the console, with a progress bar. It takes about 21 minutes, happens only
+once and needs about 700 MB free while converting (`ftl.dat` + the PAK). When done, the app deletes `ftl.dat` (280 MB);
+`FTLGame.exe` stays. Don't close the app meanwhile; if interrupted, it starts over.
 
 ### Controls
 

@@ -453,6 +453,8 @@ bool encode(const Image& px, int origW, int origH, int forcePsm, int maxTex, con
 
 // ---------------------------------------------------------------------------------------------- public
 
+const char* pngFailureReason() { return stbi_failure_reason(); }
+
 bool decodePng(const uint8_t* data, size_t len, Image& out) {
     int w = 0, h = 0, n = 0;
     unsigned char* p = stbi_load_from_memory(data, int(len), &w, &h, &n, 4);

@@ -19,6 +19,7 @@ constexpr int kMaxTex = 512;
 constexpr int kHdMaxTex = 2048;
 constexpr double kHdFactor = 2.0;
 
+const char* pngFailureReason();  // of the last decodePng failure on this thread (stb_image)
 bool decodePng(const uint8_t* data, size_t len, Image& out);         // straight RGBA (PIL convert("RGBA"))
 Image crop(const Image& im, int x0, int y0, int x1, int y1);         // outside the image = transparent black
 void paste(Image& dst, const Image& src, int x, int y);

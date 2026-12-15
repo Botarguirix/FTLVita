@@ -561,7 +561,7 @@ Use Menu ▸ Developer ▸ "Start fire / Breach / Damage system in last room" (l
 - Crew skills: ship screen card, power HUD manning heads (outline / white / green+star / gold+2 stars).
 - Ship upgrades locked during battle. Hangar locked ships show achievement progress. Map: "Flagship stage" text and SECTOR label.
 
-## Tutorial — main menu TUTORIAL (UNVERIFIED on the console)
+## Tutorial — main menu TUTORIAL (partly verified on the Vita, 15-12: starts from the menu; intro, subsystems and 'power your engines' steps show their text, buttons and blinking frames; later steps UNVERIFIED)
 
 - TUTORIAL starts a practice run on the Kestrel (3 crew): no events, no saving, no records. The step
   order and texts are the game's own ("PC" order of data/tutorial.xml); steps about mouse and keyboard

@@ -67,7 +67,7 @@ static int decodeWav(const uint8_t* d, int n, int16_t** out, int* ch, int* rate)
 static int16_t* resample(const int16_t* in, int frames, int ch, int inRate, int outRate, int* outFrames) {
     const double ratio = (double)inRate / outRate, fc = 0.95 * (outRate < inRate ? (double)outRate / inRate : 1.0);
     const int n = (int)((double)frames / ratio);
-    static float table[RS_PHASES + 1][2 * RS_TAPS];
+    float (*table)[2 * RS_TAPS] = (float (*)[2 * RS_TAPS])malloc(sizeof(float) * (RS_PHASES + 1) * 2 * RS_TAPS); /* per call: threads */
     int16_t* out;
     int i, c, k, ph;
     for (ph = 0; ph <= RS_PHASES; ++ph) {
@@ -84,7 +84,11 @@ static int16_t* resample(const int16_t* in, int frames, int ch, int inRate, int 
         for (k = 0; k < 2 * RS_TAPS; ++k) table[ph][k] = (float)(table[ph][k] / (sum != 0 ? sum : 1));
     }
     out = (int16_t*)malloc((size_t)(n > 0 ? n : 1) * ch * 2);
-    if (!out) return NULL;
+    if (!out || !table) {
+        free(out);
+        free(table);
+        return NULL;
+    }
     for (i = 0; i < n; ++i) {
         const double t = i * ratio;
         const int base = (int)floor(t);
@@ -100,6 +104,7 @@ static int16_t* resample(const int16_t* in, int frames, int ch, int inRate, int 
             out[i * ch + c] = (int16_t)lrintf(acc);
         }
     }
+    free(table);
     *outFrames = n;
     return out;
 }

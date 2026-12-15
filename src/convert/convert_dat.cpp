@@ -48,7 +48,10 @@ const DatEntry* FtlDat::find(const std::string& name) const {
 
 bool FtlDat::read(const DatEntry& e, std::vector<uint8_t>& out) const {
     std::vector<uint8_t> raw(e.size);
-    if (fseek(f_, long(e.offset), SEEK_SET) != 0 || fread(raw.data(), 1, raw.size(), f_) != raw.size()) return false;
+    {
+        Lock g(m_);
+        if (fseek(f_, long(e.offset), SEEK_SET) != 0 || fread(raw.data(), 1, raw.size(), f_) != raw.size()) return false;
+    }
     if (!e.deflated) {
         out = std::move(raw);
         return out.size() == e.unpacked;
@@ -99,6 +102,7 @@ bool PakBuilder::add(const std::string& name, int type, const std::vector<uint8_
             it.flags = 1;
         }
     }
+    Lock g(m_);  // compression above runs unlocked
     it.off = uint32_t(pos_);
     it.size = uint32_t(src->size());
     if (!src->empty() && fwrite(src->data(), 1, src->size(), out_) != src->size()) return false;
