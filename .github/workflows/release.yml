@@ -62,6 +62,8 @@ jobs:
 
   release:
     needs: [test, psp, converter]
+    # Vita fork: PSP releases only when run by hand, so a push never takes "Latest" from the Vita release.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
