@@ -773,12 +773,12 @@ struct ShipViewer {
         const char* body = s.c_str();
         tutHighlight();
         const bool low = runUi.shipOpen || runUi.mapOpen;
-        const int w = low ? plat::kScreenW - 16 : 200;
-        const int x = low ? 8 : enemyOk ? 4 : plat::kScreenW - w - 4;
+        const int w = low ? 300 : 150;
+        const int x = low ? 4 : enemyOk ? 2 : plat::kScreenW - w - 2;
         const int lines = runUi.drawRich(*small, 0, 0, w - 10, body, 0, true);
         const int h = lines * runUi.richPitch(*small, body) + 8 + 13 * ((tt.keys ? 1 : 0) + (tt.wait ? 0 : 1));
-        const int y = low ? plat::kScreenH - h - 2 : enemyOk ? 36 : 30;
-        batch.rect(x, y, w, h, rgba(10, 16, 28, 235));
+        const int y = low ? plat::kScreenH - h - 1 : enemyOk ? 34 : 28;
+        batch.rect(x, y, w, h, rgba(10, 16, 28, 150));
         batch.rect(x, y, w, 1, rgba(230, 230, 240));
         batch.rect(x, y + h - 1, w, 1, rgba(230, 230, 240));
         batch.rect(x, y, 1, h, rgba(230, 230, 240));
