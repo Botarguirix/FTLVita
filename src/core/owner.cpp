@@ -1,5 +1,10 @@
 #include "core/owner.h"
 
+#ifdef __vita__
+#include <fcntl.h>
+#include <unistd.h>
+#endif
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -48,7 +53,92 @@ bool readOwnerMeta(const Pak& pak, OwnerMeta& out) {
     return parseOwnerMeta(buf, e->rawSize, out);
 }
 
+#ifdef __vita__
+namespace {
+// Exactly one SHA-256 stream. The reader fills the other buffer while
+// the worker processes this one. count is 0 when idle, -1 to stop.
+struct DigestWorker {
+    Sha256 sha;
+    int count = 0;
+    const uint8_t* data = nullptr;
+
+    void submit(const uint8_t* block, int size) {
+        while (__atomic_load_n(&count, __ATOMIC_ACQUIRE) != 0) plat::sleepMs(1);
+        data = block;
+        __atomic_store_n(&count, size, __ATOMIC_RELEASE);
+    }
+    static void run(void* context) {
+        DigestWorker& w = *static_cast<DigestWorker*>(context);
+        for (;;) {
+            const int n = __atomic_load_n(&w.count, __ATOMIC_ACQUIRE);
+            if (n < 0) return;
+            if (n == 0) {
+                plat::sleepMs(1);
+                continue;
+            }
+            w.sha.update(w.data, size_t(n));
+            __atomic_store_n(&w.count, 0, __ATOMIC_RELEASE);
+        }
+    }
+};
+}  // namespace
+#endif
+
 bool hashFile(const char* path, uint8_t out[32], OwnerProgress progress, void* user) {
+#ifdef __vita__
+    // As in Pak::readAt, bypass newlib's small stdio refills. Keep a single
+    // SHA-256 stream and consume every byte even if read() returns short.
+    const int fd = ::open(path, O_RDONLY);
+    if (fd < 0) return false;
+    const off_t size = ::lseek(fd, 0, SEEK_END);
+    if (size < 0 || ::lseek(fd, 0, SEEK_SET) != 0) {
+        ::close(fd);
+        return false;
+    }
+    constexpr size_t blockSize = 256 * 1024;
+    alignas(64) static uint8_t fallback[64 * 1024];
+    const uint64_t total = uint64_t(size);
+    DigestWorker worker;
+    auto* buffers = total > blockSize ? static_cast<uint8_t*>(malloc(2 * blockSize)) : nullptr;
+    const uintptr_t thread = buffers ? plat::threadStart(DigestWorker::run, &worker, 64, "ftl_digest") : 0;
+    uint64_t done = 0, lastReport = 0, readUs = 0, waitUs = 0;
+    unsigned slot = 0;
+    bool ok = false;
+    for (;;) {
+        uint8_t* chunk = buffers ? buffers + slot * blockSize : fallback;
+        const uint64_t t0 = plat::timeUs();
+        const ssize_t n = ::read(fd, chunk, buffers ? blockSize : sizeof fallback);
+        const uint64_t t1 = plat::timeUs();
+        readUs += t1 - t0;
+        if (n <= 0) {
+            ok = n == 0 && done == total;
+            break;
+        }
+        if (uint64_t(n) > total - done) break;
+        if (thread) {
+            worker.submit(chunk, int(n));
+            slot ^= 1;
+        } else {
+            worker.sha.update(chunk, size_t(n));
+        }
+        waitUs += plat::timeUs() - t1;
+        done += uint64_t(n);
+        if (progress && (done - lastReport >= 1024 * 1024 || done == total)) {
+            lastReport = done;
+            progress(done, total, user);
+        }
+    }
+    if (thread) {
+        worker.submit(nullptr, -1);  // waits for the last block, even on a read error
+        plat::threadJoin(thread);
+    }
+    free(buffers);
+    if (::close(fd) != 0 || !ok) return false;
+    worker.sha.final(out);
+    plat::log("owner IO v2: bytes %llu, worker %d, read %u ms, wait or hash %u ms",
+              (unsigned long long)done, thread != 0, unsigned(readUs / 1000), unsigned(waitUs / 1000));
+    return true;
+#else
     FILE* f = fopen(path, "rb");
     if (!f) return false;
     uint64_t total = 0;
@@ -74,6 +164,7 @@ bool hashFile(const char* path, uint8_t out[32], OwnerProgress progress, void* u
     fclose(f);
     if (ok) h.final(out);
     return ok;
+#endif
 }
 
 OwnerResult verifyOwner(const OwnerMeta& meta, const char* dir, OwnerProgress progress, void* user) {
