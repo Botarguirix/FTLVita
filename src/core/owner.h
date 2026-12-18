@@ -20,8 +20,8 @@ bool parseOwnerMeta(const char* text, size_t n, OwnerMeta& out);
 // Reads and parses the entry from the PAK; false for an old PAK without it.
 bool readOwnerMeta(const Pak& pak, OwnerMeta& out);
 
-// Streaming SHA-256 of a file in 64 KB chunks. `progress(done, total, user)` is called about every
-// 512 KB (may be null). False if the file cannot be opened/read.
+// Streaming SHA-256 of a file in blocks. `progress(done, total, user)` is called about every
+// 512 KB (1 MiB on Vita, may be null). False if the file cannot be opened/read.
 using OwnerProgress = void (*)(uint64_t done, uint64_t total, void* user);
 bool hashFile(const char* path, uint8_t out[32], OwnerProgress progress = nullptr, void* user = nullptr);
 
