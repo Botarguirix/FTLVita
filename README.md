@@ -123,8 +123,6 @@ sola vez y necesita unos 700 MB libres mientras convierte (`ftl.dat` + el PAK). 
 
 ### Controles
 
-![Controles de FTL Vita / FTL Vita controls](docs/controls.png)
-
 ![Mapa de controles de PS Vita / PS Vita control map](docs/controls.png)
 
 Son los de FTL-PSP: el mando se reparte en capas con L y R (L = tu nave, R = nave enemiga y armas, L + R = acciones de
@@ -280,8 +278,6 @@ once and needs about 700 MB free while converting (`ftl.dat` + the PAK). When do
 `FTLGame.exe` stays. Don't close the app meanwhile; if interrupted, it starts over.
 
 ### Controls
-
-![Controles de FTL Vita / FTL Vita controls](docs/controls.png)
 
 ![Mapa de controles de PS Vita / PS Vita control map](docs/controls.png)
 
