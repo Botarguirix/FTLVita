@@ -98,7 +98,7 @@ elseif(VITASDK)
   # PS Vita (VitaSDK toolchain): vitaGL fixed function, data in ux0:data/FTLPSP/ (README "PS Vita").
   include("${VITASDK}/share/vita.cmake" REQUIRED)
   # On-device converter (first launch: ftl.dat + game exe -> FTLPSP.PAK, same output as tools/convert.py --hd).
-  set(VITA_CONVERT_SRC src/convert/convert_run.cpp src/convert/convert_img.cpp src/convert/convert_dat.cpp
+  set(VITA_CONVERT_SRC src/convert/convert_run.cpp src/convert/convert_mem.cpp src/convert/convert_img.cpp src/convert/convert_dat.cpp
       tools/native/ftlaudio.c)
   add_executable(ftlpsp_vita ${GAME_SRC} src/platform/vita/platform_vita.cpp ${VITA_CONVERT_SRC})
   target_include_directories(ftlpsp_vita PRIVATE src)

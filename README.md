@@ -100,7 +100,7 @@ Las partidas están en `ux0:data/FTLPSP/SAVEDATA/` y el registro en `ux0:data/FT
 ### Sin PC: convertir en la propia Vita
 
 En vez de los pasos 2 y 3 puedes copiar a `ux0:data/FTLPSP/` solo `ftl.dat` y `FTLGame.exe`, instalar el VPK y abrirlo.
-La primera vez genera `FTLPSP.PAK` en la consola, con una barra de progreso. Tarda unos 21 minutos, ocurre una
+La primera vez genera `FTLPSP.PAK` en la consola, con una barra de progreso. Tarda unos 14 minutos, ocurre una
 sola vez y necesita unos 700 MB libres mientras convierte (`ftl.dat` + el PAK). Al terminar, la app borra `ftl.dat` (280 MB);
 `FTLGame.exe` se queda. No cierres la app mientras tanto; si se interrumpe, empieza de nuevo.
 
@@ -237,7 +237,7 @@ Saves are in `ux0:data/FTLPSP/SAVEDATA/` and the log is `ux0:data/FTLPSP/log.txt
 ### No PC: convert on the Vita
 
 Instead of steps 2 and 3 you can copy only `ftl.dat` and `FTLGame.exe` to `ux0:data/FTLPSP/`, install the VPK and open
-it. On first launch it builds `FTLPSP.PAK` on the console, with a progress bar. It takes about 21 minutes, happens only
+it. On first launch it builds `FTLPSP.PAK` on the console, with a progress bar. It takes about 14 minutes, happens only
 once and needs about 700 MB free while converting (`ftl.dat` + the PAK). When done, the app deletes `ftl.dat` (280 MB);
 `FTLGame.exe` stays. Don't close the app meanwhile; if interrupted, it starts over.
 

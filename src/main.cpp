@@ -52,6 +52,37 @@
 #include "core/memstat.h"
 #ifdef __vita__
 #include "convert/convert_run.h"
+#include "convert/convert_mem.h"
+#include <malloc.h>
+#include <new>
+#include <signal.h>
+
+// Crash diagnosis for the on-console converter: a failed allocation or an abort() leaves a line in the log
+// (heap numbers and the images being converted) instead of only a core dump.
+namespace {
+void logHeapState(const char* why) {
+    struct mallinfo mi = mallinfo();
+    plat::log("FATAL %s: heap arena %u KB, in use %u KB, free chunks %u KB; jobs %s", why, unsigned(mi.arena / 1024),
+              unsigned(mi.uordblks / 1024), unsigned(mi.fordblks / 1024), conv::currentJobs().c_str());
+}
+void onAbortSignal(int) { logHeapState("abort()"); _Exit(134); }
+void* allocOrDie(size_t n) {
+    void* p = conv::bigMalloc(n);  // buffers over 128 KB live outside the heap (convert_mem.h)
+    if (!p) {
+        plat::log("FATAL: out of memory asking %u KB", unsigned(n / 1024));
+        logHeapState("new failed");
+        abort();
+    }
+    return p;
+}
+struct AbortHook { AbortHook() { signal(SIGABRT, onAbortSignal); } } gAbortHook;
+}  // namespace
+void* operator new(size_t n) { return allocOrDie(n); }
+void* operator new[](size_t n) { return allocOrDie(n); }
+void operator delete(void* p) noexcept { conv::bigFree(p); }
+void operator delete[](void* p) noexcept { conv::bigFree(p); }
+void operator delete(void* p, size_t) noexcept { conv::bigFree(p); }
+void operator delete[](void* p, size_t) noexcept { conv::bigFree(p); }
 #endif
 
 namespace {
@@ -5128,6 +5159,7 @@ bool firstRunConvert(const char* dir) {
     uint64_t lastDraw = 0;
     conv::Options o;
     o.datPath = dat;
+    if (const char* t = getenv("FTLPSP_CONVERT_THREADS")) o.threads = atoi(t) > 0 ? atoi(t) : o.threads;  // debug (env.txt)
     o.exePath = exe;
     o.outPath = part;
     o.hd = true;

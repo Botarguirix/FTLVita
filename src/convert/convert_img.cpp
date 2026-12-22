@@ -18,6 +18,10 @@
 #define STBI_NO_STDIO
 #define STBI_NO_LINEAR
 #define STBI_NO_HDR
+#include "convert/convert_mem.h"
+#define STBI_MALLOC(sz) conv::bigMalloc(sz)
+#define STBI_REALLOC(p, newsz) conv::bigRealloc(p, newsz)
+#define STBI_FREE(p) conv::bigFree(p)
 #include "third_party/stb_image.h"
 
 namespace conv {

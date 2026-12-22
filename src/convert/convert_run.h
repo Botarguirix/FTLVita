@@ -14,7 +14,7 @@ struct Options {
     bool hd = true;            // hd/<name> copies for the Vita
     bool noMusic = false;
     int audioRate = 44100;
-    int threads = 1;           // image workers. 3 was faster (13 min) but the Vita aborted near the end of every run: unresolved
+    int threads = 3;           // image workers (3 = 13.5 min on the Vita; buffers over 128 KB live outside the heap, convert_mem.h)
     std::string only;          // glob, debug
     // stage is a short label; done/total count the items of that stage. Return false to cancel.
     std::function<bool(const char* stage, int done, int total)> progress;
