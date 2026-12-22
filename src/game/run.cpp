@@ -1866,7 +1866,8 @@ void Run::endDialog() {
         return;
     }
     encounter_ = nullptr;
-    player_->setFtlCharge(1.0f);
+    // With a hazard here the drive still has to charge (main.cpp syncHazard).
+    if (environment().empty() || environment() == "nebula") player_->setFtlCharge(1.0f);
     if (pendingSecret_) {
         pendingSecret_ = pendingStore_ = false;
         ++sector;
@@ -1991,13 +1992,13 @@ bool Run::tickCombat(float dt, Battle& battle, Ship& enemy) {
         return true;
     }
     if (!encounter_) return false;
-    // Escape: once the hull is down to the rolled threshold the enemy charges its FTL drive, in
-    // <escape timer> seconds when given (e.g. Mantis ships, timer="5"), else at its engines' rate.
-    // The timer is a charge time, not a delay from the start of the fight (docs/mechanics/events.md).
+    // Escape: once the hull is down to the rolled threshold the enemy counts down <escape timer>
+    // seconds (e.g. Mantis ships, timer="5"), else 15 s, whatever its engine level; the countdown
+    // stops while engines or piloting are down (AUDIT M7, wiki "Enemy Ships").
     if (escapeAt_ >= 0 && !escaping_ && enemy.hull() <= escapeAt_) {
         escaping_ = true;
         enemy.setFtlCharge(0.0f);
-        enemy.setFtlChargeTime(encounter_->escapeTimer > 0 ? encounter_->escapeTimer : 0.0f);
+        enemy.setFtlChargeTime(encounter_->escapeTimer > 0 ? encounter_->escapeTimer : 15.0f);
         // The ship's <escape load="..."> event (e.g. PIRATE_ESCAPE: "...powering up its FTL. It's
         // trying to escape!") as a dialog over the paused fight, like a surrender offer.
         int idx = ev_->resolve(encounter_->escape, rng_);

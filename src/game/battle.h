@@ -61,6 +61,7 @@ public:
         releaseMind();
         clearHacks();
         active_ = false;
+        if (solo_ && player_) player_->setFtlScale(1.0f);
         solo_ = false;
         result_ = Result::None;
         proj_.clear();

@@ -143,7 +143,7 @@ void slotsForSide(int side) {
             CCHECK(s.crew(i).room == (hold ? 2 : 0));
             if (!hold) continue;
             CCHECK(s.moveCrew(i, 0));
-            run(s, 12);  // walk + one bar at 0.12 bars/s
+            run(s, 15);  // walk + one bar at 0.08 bars/s
             CCHECK(s.crew(i).room == 0 && s.crew(i).punching);
             CCHECK(s.system(data::SYS_SHIELDS)->damage > 0);
         }

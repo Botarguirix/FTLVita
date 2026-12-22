@@ -381,6 +381,7 @@ public:
     // Fixed FTL charge time in seconds (an escaping ship's <escape timer>); 0 = engine-based.
     void setFtlChargeTime(float s) { ftlChargeTime_ = s; }
     float ftlBaseTime(int enginePower) const;
+    void setFtlScale(float f) { ftlScale_ = f; }  // hazard without an enemy ship: shorter charge
     bool ftlReady() const { return ftlCharge_ >= 1.0f; }
     bool pilotReady() const;  // pilot on his seat (or autopilot): required to charge the drive and to jump
     // The crewman standing at the console of a system (nullptr: nobody). XP for manning skills goes there.
@@ -523,6 +524,7 @@ private:
     int weaponSlots_ = 4, droneSlots_ = 2;
     float ftlCharge_ = 1.0f;
     float ftlChargeTime_ = 0.0f;
+    float ftlScale_ = 1.0f;
     bool ionStorm_ = false;
     std::vector<std::string> augments_;
     const data::ShipBlueprint* bp_ = nullptr;

@@ -8,8 +8,9 @@
 namespace game {
 
 namespace {
-// UNVERIFIED (docs/mechanics/crew.md): walking speed in grid px per second.
-constexpr float kWalkSpeed = 60.0f;
+// AUDIT M4: about 2.22 tiles per second (human), in grid px per second.
+constexpr float kWalkSpeed = 78.0f;
+constexpr float kDroneSpeed = 60.0f;  // UNVERIFIED: repair / anti-personnel drones inside a ship
 // Door stays open this long after a crew member steps through (auto-open).
 constexpr float kDoorPassTime = 0.6f;
 // Breaking doors (FTL wiki "Boarding" / "Hacking"): boarders must break closed doors of a level 2+
@@ -25,9 +26,12 @@ constexpr float kO2RefillByLevel[4] = {0.0f, 1.2f, 4.8f, 8.4f};  // %/s, every r
 constexpr float kO2Leak = 1.2f;            // %/s every room when oxygen system unpowered
 constexpr float kO2BreachDrain = 8.0f;     // %/s per breached tile (wiki / xftl: 8 %/s per breach)
 constexpr float kO2HackDrain = 6.0f;       // %/s every room while the oxygen system is hacked
-// Open door to space empties the room instantly (wiki "Oxygen": "an airlock instantly drains the O2 in the room it is
-// opened in, and quickly drains the O2 from the connected rooms with opened doors").
-constexpr float kO2DoorFlow = 2.5f;        // UNVERIFIED: fraction of difference equalized per second through open doors
+// AUDIT M2 (xftl doc/oxygen): each open airlock door drains 16 %/s; airlock, breach and Lanius
+// drains also reach the rooms joined by open doors, x 0.75 per room of distance. Rooms joined by
+// open doors then move 8 % of their difference to the group average per second.
+constexpr float kO2AirlockDrain = 16.0f;
+constexpr float kO2Falloff = 0.75f;
+constexpr float kO2DoorMix = 0.08f;
 constexpr float kO2FireUse = 0.96f;        // %/s per burning tile (wiki "Fires")
 constexpr float kO2LaniusDrain = 8.0f;     // %/s per lanius in room (wiki: the rate of a breach)
 constexpr float kSuffocateBelow = 5.0f;    // % O2
@@ -57,8 +61,10 @@ constexpr float kIonIntruder = 3.0f;          // s per ion bar added by an ion i
 constexpr float kCloneTime[4] = {12, 12, 9, 7};
 constexpr float kCloneJumpHeal[4] = {0, 8, 16, 25};
 constexpr float kCloneLoss = 3.0f;
-constexpr float kCrewDps = 6.0f;              // melee hp/s
-constexpr float kSabotage = 0.12f;            // system bars/s per intruder with no defenders
+constexpr float kCrewDps = 4.35f;             // melee hp/s (AUDIT M6: ~5 damage per 1.15 s)
+constexpr float kDroneDps = 9.0f;             // UNVERIFIED: anti-personnel drone
+constexpr float kSabotage = 0.08f;            // bars/s per intruder with no defenders, any race or skill (AUDIT M5)
+constexpr float kZoltanBlast = 15.0f;
 constexpr float kDefaultStun = 3.0f;
 constexpr float kCloakPerLevel = 5.0f;        // s of cloak per cloaking level
 constexpr float kBatteryTime = 30.0f;
@@ -116,7 +122,7 @@ RaceTraits raceTraits(const std::string& r) {
     else if (r == "crystal") { t.maxHp = 125; t.moveMul = 0.8f; t.suffocateMul = 0.5f; t.fireMul = 1.0f; }  // wiki "Crystal"
     else if (r == "energy") { t.maxHp = 70; t.powers = true; }  // zoltan
     else if (r == "slug") { t.maxHp = 100; }
-    else if (r == "anaerobic") { t.needsO2 = false; t.drainsO2 = true; }  // lanius
+    else if (r == "anaerobic") { t.needsO2 = false; t.drainsO2 = true; t.moveMul = 0.85f; }  // lanius
     else if (r == "drone_boarder") { t.maxHp = 150; t.needsO2 = false; t.drone = true; t.fireImmune = true; t.fightMul = 1.2f; }
     else if (r == "drone_boarder_ion") {  // BOARDER_ION. UNVERIFIED stats
         t.maxHp = 150; t.needsO2 = false; t.drone = true; t.fireImmune = true; t.fightMul = 0; t.ionizer = true;
@@ -1064,7 +1070,7 @@ void Ship::tickCombatSystems(float dt) {
         if (eng && eng->power > 0 && eng->hacked <= 0 && system(data::SYS_PILOT) && pilotReady())
             ftlCharge_ = fminf(1.0f, ftlCharge_ + (ftlChargeTime_ > 0.0f
                                                        ? dt / (ftlChargeTime_ * ftlJam_)
-                                                       : dt * (1.0f + augValue("FTL_BOOSTER", 0.25f)) / (ftlBaseTime(eng->power) * ftlJam_)));
+                                                       : dt * (1.0f + augValue("FTL_BOOSTER", 0.25f)) / (ftlBaseTime(eng->power) * ftlScale_ * ftlJam_)));
     }
     bool hacked = ws && ws->hacked > 0;
     // Manned: charge time cut by 10 / 15 / 20 % with the Weapons skill level (wiki "Crew skills").
@@ -1345,7 +1351,7 @@ void Ship::tickIntruders(float dt) {
         if (here && !c.traits.ionizer) {
             c.punching = true;  // punch anim while sabotaging (UNVERIFIED which anim the original uses)
             here->sabotaged = true;
-            here->damageAcc += kSabotage * c.traits.fightMul * c.combatSkillMul() * dt;
+            here->damageAcc += kSabotage * dt;
             while (here->damageAcc >= 1.0f && here->damage < here->capacity) {
                 here->damageAcc -= 1.0f;
                 damageSystemInRoom(c.room, 1);
@@ -1386,7 +1392,7 @@ bool Ship::droneArrive(DroneState& d, float dt) {
             d.at = d.room;
             return true;
         }
-        d.travel = (fabsf(x1 - x0) + fabsf(y1 - y0)) / (kWalkSpeed * (1.0f + augValue("DRONE_SPEED", 0.25f)));
+        d.travel = (fabsf(x1 - x0) + fabsf(y1 - y0)) / (kDroneSpeed * (1.0f + augValue("DRONE_SPEED", 0.25f)));
         if (d.travel <= 0) {
             d.at = d.room;
             return true;
@@ -1457,7 +1463,7 @@ void Ship::tickInternalDrones(float dt) {
                         if (c.alive && hostile(c)) { d.room = c.room; break; }
                     if (d.room != d.at) d.travel = 0;  // new target: walk there
                 }
-                if (d.room >= 0 && droneArrive(d, dt)) damageCrewInRoom(d.room, kCrewDps * 1.5f * dt, true);
+                if (d.room >= 0 && droneArrive(d, dt)) damageCrewInRoom(d.room, kDroneDps * dt, true);
                 break;
             }
             case data::DroneType::Shield: {
@@ -1679,39 +1685,75 @@ void Ship::tickOxygen(float dt) {
     }
     float refill = o2->power > 0 ? kO2RefillByLevel[o2->power < 3 ? o2->power : 3] : -kO2Leak;
     if (o2->hacked > 0) refill = -kO2HackDrain;
+    const int n = int(rooms_.size());
+    // Rooms joined by open interior doors.
+    std::vector<std::vector<int>> adj(static_cast<size_t>(n));
+    std::vector<float> drain(static_cast<size_t>(n), 0.0f);  // %/s starting in each room
+    for (int i = 0; i < layout_.doorCount; ++i) {
+        if (!doors_[size_t(i)].open()) continue;
+        const data::Door& d = layout_.doors[i];
+        const int a = roomIndex(d.roomA), b = roomIndex(d.roomB);
+        if (a >= 0 && b >= 0) {
+            adj[size_t(a)].push_back(b);
+            adj[size_t(b)].push_back(a);
+        } else if (a >= 0 || b >= 0) {
+            drain[size_t(a >= 0 ? a : b)] += kO2AirlockDrain;
+        }
+    }
     for (int i = 0; i < layout_.roomCount; ++i) {
         const data::Room& r = layout_.rooms[i];
         float d = refill;
         for (int y = r.y; y < r.y + r.h; ++y)
             for (int x = r.x; x < r.x + r.w; ++x) {
                 const TileState* t = tileMut(x, y);
-                if (t->breach > 0) d -= kO2BreachDrain;
+                if (t->breach > 0) drain[size_t(i)] += kO2BreachDrain;
                 if (t->fire > 0) d -= kO2FireUse;
             }
         for (const Crew& c : crew_)
-            if (c.alive && c.traits.drainsO2 && c.room == r.id) d -= kO2LaniusDrain;
+            if (c.alive && c.traits.drainsO2 && c.room == r.id) drain[size_t(i)] += kO2LaniusDrain;
         rooms_[size_t(i)].oxygen += d * dt;
     }
-    // Doors: equalize between rooms, vent rooms open to space.
-    for (int i = 0; i < layout_.doorCount; ++i) {
-        if (!doors_[size_t(i)].open()) continue;
-        const data::Door& d = layout_.doors[i];
-        int a = roomIndex(d.roomA), b = roomIndex(d.roomB);
-        if (a >= 0 && b >= 0) {
-            float diff = rooms_[size_t(a)].oxygen - rooms_[size_t(b)].oxygen;
-            float flow = diff * fminf(1.0f, kO2DoorFlow * dt) * 0.5f;
-            rooms_[size_t(a)].oxygen -= flow;
-            rooms_[size_t(b)].oxygen += flow;
-        } else if (a >= 0 || b >= 0) {
-            rooms_[size_t(a >= 0 ? a : b)].oxygen = 0.0f;  // vent instantly
+    // Each drain spreads through open doors, weaker with every room of distance (breadth first).
+    std::vector<int> dist(static_cast<size_t>(n)), queue;
+    std::vector<char> grouped(static_cast<size_t>(n), 0);
+    for (int s = 0; s < n; ++s) {
+        if (drain[size_t(s)] <= 0) continue;
+        dist.assign(static_cast<size_t>(n), -1);
+        dist[size_t(s)] = 0;
+        queue.assign(1, s);
+        float amount = drain[size_t(s)];
+        for (size_t q = 0; q < queue.size(); ++q) {
+            const int a = queue[q];
+            float f = amount;
+            for (int k = 0; k < dist[size_t(a)]; ++k) f *= kO2Falloff;
+            rooms_[size_t(a)].oxygen -= f * dt;
+            for (int b : adj[size_t(a)])
+                if (dist[size_t(b)] < 0) {
+                    dist[size_t(b)] = dist[size_t(a)] + 1;
+                    queue.push_back(b);
+                }
         }
     }
-    // Rooms with an open airlock stay at 0 even after the equalizing above refilled them.
-    for (int i = 0; i < layout_.doorCount; ++i) {
-        if (!doors_[size_t(i)].open()) continue;
-        const data::Door& d = layout_.doors[i];
-        int a = roomIndex(d.roomA), b = roomIndex(d.roomB);
-        if ((a >= 0) != (b >= 0)) rooms_[size_t(a >= 0 ? a : b)].oxygen = 0.0f;
+    // Door mixing toward the group average.
+    for (int s = 0; s < n; ++s) {
+        if (grouped[size_t(s)]) continue;
+        grouped[size_t(s)] = 1;
+        queue.assign(1, s);
+        float sum = 0;
+        for (size_t q = 0; q < queue.size(); ++q) {
+            sum += fmaxf(0.0f, rooms_[size_t(queue[q])].oxygen);
+            for (int b : adj[size_t(queue[q])])
+                if (!grouped[size_t(b)]) {
+                    grouped[size_t(b)] = 1;
+                    queue.push_back(b);
+                }
+        }
+        const float avg = sum / float(queue.size());
+        for (int a : queue) {
+            float& o = rooms_[size_t(a)].oxygen;
+            o = fmaxf(0.0f, o);
+            o += (avg - o) * fminf(1.0f, kO2DoorMix * dt);
+        }
     }
     for (RoomState& r : rooms_) r.oxygen = fminf(100.0f, fmaxf(0.0f, r.oxygen));
 }
@@ -1982,6 +2024,10 @@ void Ship::tickCrewHazards(float dt) {
             c.alive = false;
             c.moving = c.working = c.manning = c.fighting = c.punching = false;
             c.destX = c.destY = -9999;  // free reservation
+            if (c.traits.powers)  // wiki "Zoltans": the death explosion, 15 hp to enemy crew in the room (drones half)
+                for (Crew& o : crew_)
+                    if (o.alive && o.owner != c.owner && o.room == c.room)
+                        o.hp -= o.traits.drone ? kZoltanBlast * 0.5f : kZoltanBlast;
             if (c.trueOwner() == side_) {  // ours: to our clone bay (others: Battle hands them over)
                 c.cloneSeen = true;
                 queueClone(c);

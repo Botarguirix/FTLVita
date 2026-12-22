@@ -21,8 +21,9 @@ Line numbers are for the working tree at audit time.
 
 > **Status (21 Dec 2026):** fixed in code: T1 (AI picks a room per projectile), T2 (bombs roll evasion), T3 (enemy
 > cloaks whenever ready, hold-fire re-rolled per cloak), M1 (repair 12.5 s per bar / breach), M2 values (refill 1.2 / 4.8 / 8.4,
-> leak 1.2, hack -6, breach and Lanius -8 %/s), M3 table (FTL charge by engine power and manning). Not done: M2 airlock
-> 16 %/s with falloff and door mixing at 8 %/s, M3 hazard-only 23 s base. Desktop unit tests pass; nothing re-tested on the Vita yet.
+> leak 1.2, hack -6, breach and Lanius -8 %/s), M3 table (FTL charge by engine power and manning). M2 airlock falloff and door mixing, the M3 hazard-only 23 s base (read as a 23/67.9 scale on every
+> level), M11 Zoltan blast and the Lanius 0.85 walk speed (M4) done later. M4 base walk speed (78), M5,
+> M6 and M7 done too (PC unit tests only). Desktop unit tests pass; nothing re-tested on the Vita yet.
 
 ## 1. Targeting
 

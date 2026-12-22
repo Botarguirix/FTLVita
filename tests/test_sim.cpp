@@ -85,18 +85,19 @@ void testSim() {
         run(s, 15);
         SCHECK(s.roomOxygen(2) < 50.0f);
     }
-    {  // airlock: the room it opens into empties instantly, connected rooms drain quickly (wiki "Oxygen")
+    {  // airlock: 16 %/s in its room, x0.75 in the room joined by an open door (AUDIT M2)
         game::Ship s;
         s.init(bp, L);
         run(s, 2);
         SCHECK(s.roomOxygen(2) > 90.0f);
         s.toggleDoor(1);  // B|C open
         s.toggleDoor(2);
-        run(s, 0.1f);
-        SCHECK(s.roomOxygen(2) < 0.01f);
-        run(s, 8);
-        SCHECK(s.roomOxygen(1) < 20.0f);  // B, through the open door
-        SCHECK(s.roomOxygen(2) < 0.01f);
+        run(s, 1.0f);
+        SCHECK(s.roomOxygen(2) > 70.0f && s.roomOxygen(2) < 95.0f);  // not instant
+        SCHECK(s.roomOxygen(1) > s.roomOxygen(2));
+        run(s, 25);
+        SCHECK(s.roomOxygen(1) < 1.0f);
+        SCHECK(s.roomOxygen(2) < 1.0f);
         s.toggleDoor(2);  // closing the airlock lets the oxygen system refill
         run(s, 10);
         SCHECK(s.roomOxygen(2) > 5.0f);
@@ -182,10 +183,10 @@ void testSim() {
         run(s, 6);
         s.startFire(2);
         SCHECK(burning(s, 4, 0));
-        s.toggleDoor(2);  // airlock: C to 0 % at once
-        run(s, 2.0f);
+        s.toggleDoor(2);  // airlock: C below 10 % after about 7 s
+        run(s, 7.0f);
         SCHECK(burning(s, 4, 0));
-        run(s, 4.0f);
+        run(s, 7.0f);
         SCHECK(!burning(s, 4, 0));
         SCHECK(s.tile(4, 0)->fireStarve == 0.0f);  // timer resets once the fire is out
     }
@@ -232,7 +233,7 @@ void testSim() {
         game::Ship s;
         s.init(bp, L);
         s.toggleDoor(2);
-        run(s, 0.5f);
+        run(s, 10.0f);
         s.startFire(2);
         SCHECK(!burning(s, 4, 0));
     }

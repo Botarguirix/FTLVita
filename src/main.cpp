@@ -871,12 +871,15 @@ struct ShipViewer {
     // Beacon hazard without a fight (wiki "Environmental Hazards"): it lasts while you stay at the
     // beacon, enemy or not, so it carries on after the fight and at beacons without a ship. Stops on the jump.
     int hazardJump = -1;
+    int fightJump = -1;  // jump count of the last beacon with a fight (its charge carries on)
     void syncHazard() {
         const std::string& env = runMode ? run.environment() : std::string();
+        if (runMode && battle.active()) fightJump = run.jumps;
         const bool want = runMode && !enemyOk && !battle.active() && !run.fighting() && !env.empty() && env != "nebula" &&
                           run.phase() != game::Run::Phase::GameOver && run.phase() != game::Run::Phase::SectorSelect;
         if (want && !(battle.hazardOnly() && hazardJump == run.jumps && battle.environment() == env)) {
             battle.startHazard(&sim, run.seed() * 131 + uint64_t(run.jumps), env, run.environmentTarget(), &bps);
+            if (hazardJump != run.jumps && fightJump != run.jumps) sim.setFtlCharge(0.0f);
             hazardJump = run.jumps;
             plat::log("run: hazard %s continues (no enemy)", env.c_str());
         } else if (!want && battle.hazardOnly()) {
@@ -2051,7 +2054,7 @@ struct ShipViewer {
                 break;
             case ui::Cmd::Jump:
                 if (!runMode) say("Star map: start a run (Menu > New run)");
-                else if (run.phase() == game::Run::Phase::Combat && !sim.ftlReady()) say("FTL drive still charging");
+                else if ((run.phase() == game::Run::Phase::Combat || battle.hazardOnly()) && !sim.ftlReady()) say("FTL drive still charging");
                 else if (run.active() && !sim.pilotReady()) {  // no jump without the pilot on his seat
                     ftlWarnT = 4.0f;
                     sfx("warning");
@@ -3104,7 +3107,9 @@ struct ShipViewer {
         const char* tail = "  {L}{R} More  {SELECT} Menu";
         const char* mode = ui::HybridInput::dpadModeName(input.dpadMode());
         if (h < 0) {
-            if (runMode && run.phase() == game::Run::Phase::Map)
+            if (runMode && run.phase() == game::Run::Phase::Map && battle.hazardOnly() && !sim.ftlReady())
+                snprintf(out, n, "FTL drive charging: %d%%  {DPAD} %s  {START} Pause%s", int(sim.ftlCharge() * 100), mode, tail);
+            else if (runMode && run.phase() == game::Run::Phase::Map)
                 snprintf(out, n, "{L}+{R}+{X} Star map / jump  {DPAD} %s  {START} Pause%s", mode, tail);
             else if (runMode && run.phase() == game::Run::Phase::Combat && sim.ftlReady())
                 snprintf(out, n, "{L}+{R}+{X} FTL ready: escape  {DPAD} %s  {START} Pause%s", mode, tail);
@@ -3137,7 +3142,7 @@ struct ShipViewer {
                 return;
             case ui::TargetKind::Button:
                 if (t.id != ui::kButtonJump) break;
-                if (runMode && run.phase() == game::Run::Phase::Combat && !sim.ftlReady())
+                if (runMode && (run.phase() == game::Run::Phase::Combat || battle.hazardOnly()) && !sim.ftlReady())
                     snprintf(out, n, "FTL drive charging: %d%%%s", int(sim.ftlCharge() * 100), tail);
                 else if (runMode && run.phase() == game::Run::Phase::Combat)
                     snprintf(out, n, "{X} FTL jump: escape the fight%s", tail);

@@ -71,6 +71,7 @@ void Battle::start(Ship* player, Ship* enemy, uint64_t seed, const data::Bluepri
     }
     active_ = player && enemy;
     solo_ = false;
+    if (player) player->setFtlScale(1.0f);
     result_ = Result::None;
     rng_ = core::Rng(seed, 77);
     proj_.clear();
@@ -1193,6 +1194,9 @@ void Battle::startHazard(Ship* player, uint64_t seed, const std::string& env, co
     enemy_ = nullptr;
     rng_ = core::Rng(seed, 78);
     solo_ = player != nullptr;
+    // wiki "Engines": with a hazard and no enemy ship the charge time is 23 s instead of the
+    // unmanned level-1 67.9 s, "scaled the same way" (read here as the same ratio for every level).
+    if (player) player->setFtlScale(23.0f / 67.9f);
     setEnvironment(env, target);
 }
 
