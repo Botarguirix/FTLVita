@@ -527,7 +527,7 @@ Result run(const Options& o) {
     prog("write", 0, 1);
     r.entries = pak.count();
     r.ok = pak.finish(&r.bytes) && r.errors.empty();
-    if (!r.ok && r.errors.empty()) r.errors.push_back("cannot write the PAK");
+    if (!r.ok && r.errors.empty()) r.errors.push_back("Cannot write the PAK: the disk is probably full (about 700 MB free are needed).");
     return r;
 }
 

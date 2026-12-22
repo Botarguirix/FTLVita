@@ -105,10 +105,10 @@ bool PakBuilder::add(const std::string& name, int type, const std::vector<uint8_
     Lock g(m_);  // compression above runs unlocked
     it.off = uint32_t(pos_);
     it.size = uint32_t(src->size());
-    if (!src->empty() && fwrite(src->data(), 1, src->size(), out_) != src->size()) return false;
+    if (!src->empty() && fwrite(src->data(), 1, src->size(), out_) != src->size()) return bad_ = true, false;
     const size_t pad = ((src->size() + 63) & ~size_t(63)) - src->size();
     static const uint8_t zeros[64] = {0};
-    if (pad && fwrite(zeros, 1, pad, out_) != pad) return false;
+    if (pad && fwrite(zeros, 1, pad, out_) != pad) return bad_ = true, false;
     pos_ += src->size() + pad;
     items_.push_back(std::move(it));
     return true;
@@ -156,7 +156,7 @@ bool PakBuilder::finish(uint64_t* bytes) {
     head.insert(head.end(), {'F', 'P', 'A', 'K'});
     for (uint32_t v : {1u, uint32_t(items_.size()), tocOff, namesOff, uint32_t(names.size()), 0u, 0u}) le32(head, v);
     bool ok = fwrite(tail.data(), 1, tail.size(), out_) == tail.size() && fseek(out_, 0, SEEK_SET) == 0 &&
-              fwrite(head.data(), 1, head.size(), out_) == head.size() && fflush(out_) == 0;
+              fwrite(head.data(), 1, head.size(), out_) == head.size() && fflush(out_) == 0 && !bad_;
     if (bytes) *bytes = pos_ + tail.size();
     fclose(out_);
     out_ = nullptr;

@@ -47,6 +47,7 @@ private:
     Mutex m_;  // add() may be called from several threads
     FILE* out_ = nullptr;
     uint64_t pos_ = 0;
+    bool bad_ = false;  // a write failed (disk full?): finish() then fails
     std::vector<Item> items_;
 };
 
