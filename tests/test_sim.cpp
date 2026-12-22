@@ -121,7 +121,7 @@ void testSim() {
         run(s, 6);
         s.damageSystemInRoom(0, 1);
         SCHECK(s.system(data::SYS_SHIELDS)->damage == 1);
-        run(s, 12);
+        run(s, 14);  // 12.5 s per bar for an untrained human (wiki "Crew skills")
         SCHECK(s.system(data::SYS_SHIELDS)->damage == 0);
         s.startFire(0);
         run(s, 15);

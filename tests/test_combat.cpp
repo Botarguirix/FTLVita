@@ -121,12 +121,16 @@ void testCombat() {
         f.battle.setAi(1, true);
         f.run(0.5f);
         CCHECK(f.b.cloaked());
-        f.run(40);  // cloak (5 s) ended, recharged (20 s)
-        CCHECK(!f.b.cloaked() && f.b.systemReady(data::SYS_CLOAKING));
-        f.addWeapon(f.a, &laser);
-        f.a.setWeaponTarget(0, 1);
-        f.run(5);  // weapon charges, AI cloaks before the volley lands
-        CCHECK(f.b.cloaked());
+        // It cloaks again as soon as the system is ready, with no threat needed (AUDIT T3).
+        int cloaks = 1;
+        bool was = true;
+        for (int i = 0; i < 160; ++i) {  // 80 s
+            f.run(0.5f);
+            const bool now = f.b.cloaked();
+            if (now && !was) ++cloaks;
+            was = now;
+        }
+        CCHECK(cloaks >= 3);
     }
     {  // fight start: powered weapons start empty and charge from the first tick; an enemy cloak
        // (used at once at the fight start, wiki "Cloaking") is the only thing that holds them

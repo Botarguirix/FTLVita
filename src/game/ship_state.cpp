@@ -20,14 +20,16 @@ constexpr float kDoorBreak[5] = {0, 0, 8, 12, 18};
 constexpr float kDoorBrokenTime = 7.0f;
 
 // ---- Hazard tuning. ALL UNVERIFIED approximations (docs/mechanics/hazards.md). ----
-constexpr float kO2RefillPerBar = 1.2f;    // %/s per powered oxygen bar, every room
-constexpr float kO2Leak = 0.4f;            // %/s every room when oxygen system unpowered
-constexpr float kO2BreachDrain = 6.0f;     // %/s per breached tile
+// Values from the FTL wiki "Oxygen" (docs/mechanics/AUDIT.md M2): refill 1.2 x {1, 4, 7} for oxygen level 1 / 2 / 3.
+constexpr float kO2RefillByLevel[4] = {0.0f, 1.2f, 4.8f, 8.4f};  // %/s, every room
+constexpr float kO2Leak = 1.2f;            // %/s every room when oxygen system unpowered
+constexpr float kO2BreachDrain = 8.0f;     // %/s per breached tile (wiki / xftl: 8 %/s per breach)
+constexpr float kO2HackDrain = 6.0f;       // %/s every room while the oxygen system is hacked
 // Open door to space empties the room instantly (wiki "Oxygen": "an airlock instantly drains the O2 in the room it is
 // opened in, and quickly drains the O2 from the connected rooms with opened doors").
 constexpr float kO2DoorFlow = 2.5f;        // UNVERIFIED: fraction of difference equalized per second through open doors
 constexpr float kO2FireUse = 0.96f;        // %/s per burning tile (wiki "Fires")
-constexpr float kO2LaniusDrain = 1.0f;     // %/s per lanius in room
+constexpr float kO2LaniusDrain = 8.0f;     // %/s per lanius in room (wiki: the rate of a breach)
 constexpr float kSuffocateBelow = 5.0f;    // % O2
 constexpr float kSuffocateDps = 6.4f;      // crew hp/s
 // Fire: wiki "Fires" (ftl.fandom.com, web.archive.org copy) and the community fire notes it links
@@ -40,8 +42,8 @@ constexpr float kFireSpreadDoor = 32.0f / 35.0f;  // closed level-1 door (or no 
 constexpr float kFireSpreadBlast = 0.16f;  // closed door of level 2+
 constexpr float kFireSysDamage = 0.08f;    // system bars/s per burning tile in the room
 constexpr float kFireFight = 8.0f;         // fire hp/s x repairMul x fireMul (human 9.6/s)
-constexpr float kBreachRepair = 20.0f;     // breach points/s per crew
-constexpr float kSysRepair = 0.18f;        // bars/s per crew (one bar ~5.5 s)
+constexpr float kBreachRepair = 8.0f;      // breach points/s per crew (wiki: 12.5 s per breach, AUDIT M1)
+constexpr float kSysRepair = 0.08f;        // bars/s per crew (wiki: 12.5 s per bar, AUDIT M1)
 constexpr float kMedbayHealPerBar = 6.4f;  // hp/s, a level-1 medbay (nano medbay base)
 constexpr float kMedbayHacked = 13.0f;     // hp/s a hacked medbay drains
 
@@ -1062,8 +1064,7 @@ void Ship::tickCombatSystems(float dt) {
         if (eng && eng->power > 0 && eng->hacked <= 0 && system(data::SYS_PILOT) && pilotReady())
             ftlCharge_ = fminf(1.0f, ftlCharge_ + (ftlChargeTime_ > 0.0f
                                                        ? dt / (ftlChargeTime_ * ftlJam_)
-                                                       : dt * (1.0f + 0.25f * float(eng->power - 1)) *
-                                                             (1.0f + augValue("FTL_BOOSTER", 0.25f)) / (40.0f * ftlJam_)));
+                                                       : dt * (1.0f + augValue("FTL_BOOSTER", 0.25f)) / (ftlBaseTime(eng->power) * ftlJam_)));
     }
     bool hacked = ws && ws->hacked > 0;
     // Manned: charge time cut by 10 / 15 / 20 % with the Weapons skill level (wiki "Crew skills").
@@ -1656,14 +1657,28 @@ void Ship::damageSystemInRoom(int roomId, int bars) {
     }
 }
 
+// FTL charge time in seconds by engine power and manning (wiki "Engines", AUDIT M3):
+// unmanned, then manned with engine skill 0 / 1 / 2.
+float Ship::ftlBaseTime(int enginePower) const {
+    static const float kT[8][4] = {{67.9f, 61.8f, 58.0f, 54.3f}, {53.1f, 48.3f, 45.4f, 42.6f},
+                                   {43.6f, 39.6f, 37.2f, 34.9f}, {36.9f, 33.6f, 31.6f, 29.5f},
+                                   {32.1f, 29.0f, 27.5f, 25.7f}, {28.3f, 25.7f, 24.2f, 22.6f},
+                                   {25.4f, 23.1f, 21.7f, 20.3f}, {23.0f, 20.9f, 19.6f, 18.4f}};
+    int lv = enginePower < 1 ? 0 : (enginePower > 8 ? 7 : enginePower - 1);
+    const Crew* c = manner(data::SYS_ENGINES);
+    int col = 0;
+    if (c) { int k = c->skillLevel(SK_ENGINES); col = 1 + (k < 0 ? 0 : (k > 2 ? 2 : k)); }
+    return kT[lv][col];
+}
+
 void Ship::tickOxygen(float dt) {
     const SystemState* o2 = system(data::SYS_OXYGEN);
     if (!o2) {  // no oxygen system (auto-ships, Lanius ships): airless, always 0 %
         for (RoomState& r : rooms_) r.oxygen = 0.0f;
         return;
     }
-    float refill = o2 && o2->power > 0 ? kO2RefillPerBar * float(o2->power) : -kO2Leak;
-    if (o2 && o2->hacked > 0) refill = -kO2Leak * 3.0f;
+    float refill = o2->power > 0 ? kO2RefillByLevel[o2->power < 3 ? o2->power : 3] : -kO2Leak;
+    if (o2->hacked > 0) refill = -kO2HackDrain;
     for (int i = 0; i < layout_.roomCount; ++i) {
         const data::Room& r = layout_.rooms[i];
         float d = refill;

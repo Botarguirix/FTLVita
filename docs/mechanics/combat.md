@@ -28,7 +28,7 @@ Sources: weapon/drone/ship XML (stats), public FTL wiki / modding docs (rules), 
 | Chain (`<boost>` cooldown): cooldown −`amount` per volley, up to `count` volleys; reset when depowered | XML |
 | Chain (`<boost>` damage): each consecutive volley adds `amount` × boost (up to `count`) to ion for ion weapons (Chain Ion), else to damage; applies to shield ionization and the Zoltan shield too | XML + wiki |
 | Charge (`chargeLevels` > 1): stores up to N volleys. Aimed with ≥ 1 stored: fires the stored volleys now. Aimed while empty: waits for a full charge | XML; partial charge can be fired early: wiki "Laser (Weapons)". Aimed-while-empty wait UNVERIFIED |
-| Bombs: teleport (0.8 s), no evasion roll, ignore normal shields, blocked by Zoltan shield | wiki |
+| Bombs: teleport (0.8 s), roll evasion like any shot (own-ship bombs never miss; AUDIT T2), ignore normal shields, blocked by Zoltan shield | wiki |
 | Lockdown (`<lockdown>`, `BOMB_LOCK`): a hit seals the room for 12 s (wiki "Bomb (Weapons)", ftl.fandom.com (web.archive.org copy); same as the Crystal power) (docs/mechanics/crew.md); can also be aimed at the own ship (docs/controls.md); a hacking drone attached to a system seals its room too | XML + game tooltip, time from wiki |
 | Heal / repair bombs (bomb with `damage` ≤ 0, `ion` ≤ 0 and negative `persDamage` or `sysDamage`): aimed at a room on the own ship (green marker), land after 0.8 s, no flight | XML + wiki |
 
@@ -189,7 +189,7 @@ crew `amount` + up to sector/2 extra (≤ `max`). Real FTL scaling also depends 
   FED_SCOUT shows 15 % (engines 1 = 5 + manned pilot 5 + manned engines 5), dodged 20/166 = 12 %;
   MANTIS_SCOUT 15 %, 21/167 = 12.6 %; ROCK_SCOUT 20 %, 28/216 = 13 %; REBEL_FAT 25 %, 50/213 = 23.5 %
   (lower than shown because hits on pilot / engines lower evasion mid-fight). The roll uses the target's
-  evasion; beams, bombs and Crystal Vengeance shards never roll. Autoplay logs `dodged N/M` per ship.
+  evasion; beams and Crystal Vengeance shards never roll; bombs aimed at the other ship do. Autoplay logs `dodged N/M` per ship.
   Earlier "they never dodge" reports: misses had no visual cue (sound only); now MISS text shows.
 - Test: `tests/test_combat.cpp` "dodges about its evasion" (20 % ship, 384 shots, 19.8 % dodged).
 

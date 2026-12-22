@@ -344,7 +344,13 @@ void Battle::spawnVolleyShots(int s, float dt) {
             continue;
         }
         const size_t n0 = proj_.size();
-        spawnShot(s, w.bp, w.volleyRoom, w.volleyRoom2, i, -1, &w.volleyBeam);
+        // AI sides pick a room for every projectile (xftl doc/combat-ai, AUDIT T1); beams keep one aim.
+        int room = w.volleyRoom;
+        if (ai_[s] && w.bp->kind != data::WeaponType::Beam) {
+            const int r = pickTarget(s, w.bp);
+            if (r >= 0) room = r;
+        }
+        spawnShot(s, w.bp, room, w.volleyRoom2, i, -1, &w.volleyBeam);
         for (size_t k = n0; k < proj_.size(); ++k) proj_[k].boost = w.volleyBoost;
     }
     Ship* sh = side(s);
@@ -418,7 +424,7 @@ void Battle::resolve(Projectile& p) {
         pushEvent(Event::Miss, ts, -1, p.tx, p.ty, p.bp);
         return;
     }
-    const bool rolls = !bomb && !p.sure && !p.superPassed;
+    const bool rolls = !p.sure && !p.superPassed;  // bombs aimed at the other ship can miss too (AUDIT T2)
     const bool dodged = rolls && int(rng_.below(100)) < target->evasion();
     if (rolls) {
         ++stats_[ts].evadeRolls;
@@ -963,12 +969,12 @@ void Battle::aiCloak(int s) {
     Ship* sh = side(s);
     if (!sh->systemReady(data::SYS_CLOAKING)) return;
     const Ship* other = side(1 - s);
-    bool threat = startCloak_[s];
-    for (const WeaponState& w : other->weapons()) threat |= w.powered && w.targetRoom >= 0 && w.chargeFrac() > 0.9f;
-    for (const Projectile& p : proj_)  // shots already in flight at us (evasion is rolled on impact)
-        threat |= p.fromSide != s && !p.resolved && p.kind == ProjKind::Shot && p.bp && p.bp->kind != data::WeaponType::Beam;
-    if (threat && sh->activateCloak()) {
+    (void)other;
+    // The enemy cloaks as soon as the system is ready (wiki "Cloaking"), and re-rolls whether it holds
+    // fire while cloaked at every cloak (AUDIT T3).
+    if (sh->activateCloak()) {
         startCloak_[s] = false;
+        aiCloakHold_[s] = rng_.below(2) != 0;
         plat::log("battle: side %d cloaks", s);
     }
 }

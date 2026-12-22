@@ -5,8 +5,8 @@ community-documented behaviour; tune against the PC game.
 
 | Rule | Value |
 |---|---|
-| O2 refill (oxygen system powered) | +1.2 %/s per powered bar, every room |
-| O2 leak (oxygen system unpowered) | −0.4 %/s every room |
+| O2 refill (oxygen system powered) | +1.2 / 4.8 / 8.4 %/s for oxygen level 1 / 2 / 3, every room (wiki "Oxygen", AUDIT M2) |
+| O2 leak (oxygen system unpowered) | −1.2 %/s every room; hacked oxygen −6 %/s; breach and Lanius −8 %/s (AUDIT M2) |
 | Breach | −6 %/s per breached tile |
 | Door open to space (airlock) | the room it opens into is emptied **instantly** (held at 0 % while open); wiki "Oxygen": "an airlock instantly drains the O2 in the room it is opened in, and quickly drains the O2 from the connected rooms with opened doors" (ftl.fandom.com, web.archive.org copy) |
 | Open door between rooms | equalize, 250 % of difference per second (split both ways), UNVERIFIED rate; "quickly drains connected rooms" (wiki "Oxygen") |
