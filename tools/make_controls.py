@@ -1,4 +1,4 @@
-"""docs/controls.png: mapa de controles de FTLVita (español / inglés), dibujado a mano (sin arte del juego).
+"""docs/controls_diagram.png: mapa de controles de FTLVita (español / inglés), dibujado a mano (sin arte del juego).
 
 Uso:  python -I tools/make_controls.py
 Los botones salen de docs/controls.md y src/platform/vita/platform_vita.cpp (stick izq. = cursor libre).
@@ -6,7 +6,7 @@ Los botones salen de docs/controls.md y src/platform/vita/platform_vita.cpp (sti
 import os
 from PIL import Image, ImageDraw, ImageFont
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'docs', 'controls.png')
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'docs', 'controls_diagram.png')
 TITLE, VERSION = 'FTL Vita', 'v0.9.2'
 SCREEN = ('FTL', 'Faster Than Light', 'CONTROLES / CONTROLS  ·  motor FTL-PSP de Monk1mmmmm')
 W, H = 2000, 1800

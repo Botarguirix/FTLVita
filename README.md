@@ -8,8 +8,6 @@
 > [FTL-PSP](https://github.com/Monk1mmmmm/ftl-psp).** / **All the credit for the game goes to
 > [Monk1mmmmm](https://github.com/Monk1mmmmm) and their project [FTL-PSP](https://github.com/Monk1mmmmm/ftl-psp).**
 
-![Mapa de controles de PS Vita / PS Vita control map](docs/controls.png)
-
 | | |
 |---|---|
 | ![Título / Title](docs/screenshots/title.png) | ![Hangar](docs/screenshots/hangar.png) |
@@ -124,6 +122,8 @@ sola vez y necesita unos 700 MB libres mientras convierte (`ftl.dat` + el PAK). 
 `FTLGame.exe` se queda. No cierres la app mientras tanto; si se interrumpe, empieza de nuevo.
 
 ### Controles
+
+![Controles de FTL Vita / FTL Vita controls](docs/controls.png)
 
 ![Mapa de controles de PS Vita / PS Vita control map](docs/controls.png)
 
@@ -280,6 +280,8 @@ once and needs about 700 MB free while converting (`ftl.dat` + the PAK). When do
 `FTLGame.exe` stays. Don't close the app meanwhile; if interrupted, it starts over.
 
 ### Controls
+
+![Controles de FTL Vita / FTL Vita controls](docs/controls.png)
 
 ![Mapa de controles de PS Vita / PS Vita control map](docs/controls.png)
 
