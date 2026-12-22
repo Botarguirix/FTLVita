@@ -71,6 +71,7 @@ el proyecto decide, prueba en una Vita real y da feedback. Puede haber errores s
 
 | Versión | Qué cambia |
 |---|---|
+| 0.9.3 | Resto de las reglas auditadas: el oxígeno se escapa poco a poco por esclusas y brechas y pasa entre salas, el salto carga aunque solo haya un peligro, explosión Zoltan, velocidad de la tripulación, sabotaje, daño cuerpo a cuerpo y huida enemiga. Aviso claro si la conversión se queda sin espacio. |
 | 0.9.2 | La conversión en la Vita usa 3 hilos y baja de unos 21 a unos 14 minutos. Antes abortaba al ~95 % por fragmentación del heap; los buffers grandes van ahora a memoria del sistema. |
 | 0.9.1 | Correcciones de reglas: objetivos de la IA, bombas, cloak enemigo, reparación, oxígeno y carga del FTL. |
 | 0.9 | Conversor en la propia Vita (sin PC), tutorial, LiveArea con arte, teclado del sistema. |
@@ -228,6 +229,7 @@ tests on a real Vita and gives feedback. There may be errors nobody has reviewed
 
 | Version | What changed |
 |---|---|
+| 0.9.3 | The rest of the audited rules: oxygen leaks gradually through airlocks and breaches and spreads between rooms, the drive charges even with only a hazard, Zoltan death blast, crew speed, sabotage, melee damage and enemy escape. Clear message if the conversion runs out of space. |
 | 0.9.2 | On-Vita conversion uses 3 threads and drops from about 21 to about 14 minutes. It used to abort near 95 % because the heap fragmented; large buffers now come from system memory. |
 | 0.9.1 | Rules fixes: AI targeting, bombs, enemy cloak, repair, oxygen and FTL charge. |
 | 0.9 | Converter on the Vita itself (no PC), tutorial, LiveArea with art, system keyboard. |
