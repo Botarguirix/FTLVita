@@ -61,6 +61,25 @@ el proyecto decide, prueba en una Vita real y da feedback. Puede haber errores s
   - Mapa, tienda, nave, hangar y fin de partida: el primer toque selecciona y el segundo activa.
 - Teclado del sistema para el nombre de la nave y de la tripulación (solo caracteres ASCII).
 - Pausas al cambiar de escena entre un 35 y un 73 % más cortas (lecturas del PAK con una sola llamada).
+- **Conversor dentro de la Vita**: la primera vez que abres la app crea `FTLPSP.PAK` a partir de tu `ftl.dat` y
+  `FTLGame.exe`, sin PC (unos 14 minutos, barra de progreso) y borra `ftl.dat` al terminar.
+- **Tutorial** en el menú principal: una partida de práctica con los pasos y textos del propio juego.
+- **LiveArea** con icono, fondo y pantalla de arranque de FTL.
+- **Reglas corregidas** frente a la wiki de FTL (`docs/mechanics/AUDIT.md`): la IA enemiga apunta cada proyectil por
+  separado, las bombas pueden fallar, el enemigo usa el cloak en cuanto puede, reparar tarda 12,5 s por barra o brecha,
+  nuevas tasas de oxígeno y tiempos de carga del FTL según motores y tripulante.
+
+### Versiones
+
+| Versión | Qué cambia |
+|---|---|
+| 0.9.2 | La conversión en la Vita usa 3 hilos y baja de unos 21 a unos 14 minutos. Antes abortaba al ~95 % por fragmentación del heap; los buffers grandes van ahora a memoria del sistema. |
+| 0.9.1 | Correcciones de reglas: objetivos de la IA, bombas, cloak enemigo, reparación, oxígeno y carga del FTL. |
+| 0.9 | Conversor en la propia Vita (sin PC), tutorial, LiveArea con arte, teclado del sistema. |
+| 0.1 | Primera versión: backend de Vita, vistas HD/PSP, menú MODS, pantalla táctil. |
+
+**Mods de datos:** un `ftl.dat` modificado con Slipstream debería convertirse igual (probado en PC con un mod de prueba:
+un arma nueva y un cambio de daño; no probado en la Vita ni con mods reales). Los mods de Hyperspace no funcionan.
 
 ### Requisitos
 
@@ -199,6 +218,25 @@ tests on a real Vita and gives feedback. There may be errors nobody has reviewed
   - Map, store, ship screen, hangar and game over: the first tap selects, the second activates.
 - System keyboard for naming the ship and crew (ASCII characters only).
 - Scene-change stalls 35–73 % shorter (PAK entries read with a single call).
+- **Converter inside the Vita**: the first time you open the app it builds `FTLPSP.PAK` from your `ftl.dat` and
+  `FTLGame.exe`, no PC needed (about 14 minutes, with a progress bar) and deletes `ftl.dat` when done.
+- **Tutorial** in the main menu: a practice run following the game's own steps and texts.
+- **LiveArea** with FTL icon, background and startup screen.
+- **Rules fixed** against the FTL wiki (`docs/mechanics/AUDIT.md`): enemy AI aims every projectile separately, bombs can
+  miss, the enemy cloaks as soon as it can, repairs take 12.5 s per bar or breach, new oxygen rates and FTL charge times
+  by engines and crew.
+
+### Versions
+
+| Version | What changed |
+|---|---|
+| 0.9.2 | On-Vita conversion uses 3 threads and drops from about 21 to about 14 minutes. It used to abort near 95 % because the heap fragmented; large buffers now come from system memory. |
+| 0.9.1 | Rules fixes: AI targeting, bombs, enemy cloak, repair, oxygen and FTL charge. |
+| 0.9 | Converter on the Vita itself (no PC), tutorial, LiveArea with art, system keyboard. |
+| 0.1 | First release: Vita backend, HD/PSP views, MODS menu, touch screen. |
+
+**Data mods:** an `ftl.dat` modified with Slipstream should convert the same way (tested on PC with a test mod: a new
+weapon and a damage change; not tested on the Vita or with real mods). Hyperspace mods do not work.
 
 ### Requirements
 
